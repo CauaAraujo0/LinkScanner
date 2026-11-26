@@ -1,25 +1,35 @@
 package com.linkscanner.android
 
+import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.inputmethod.InputMethodManager
-import android.content.Context
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.net.HttpURLConnection
 import java.net.IDN
+import java.net.InetAddress
 import java.net.URI
+import java.net.URL
 import java.util.Locale
 import java.util.concurrent.Executors
+import javax.net.ssl.HttpsURLConnection
 
 class MainActivity : Activity() {
-
     private val executor = Executors.newSingleThreadExecutor()
     private val preferences by lazy { getSharedPreferences("linkscanner_history", Context.MODE_PRIVATE) }
-
     private lateinit var urlInput: EditText
     private lateinit var analyzeButton: Button
     private lateinit var resultPanel: LinearLayout
@@ -27,12 +37,12 @@ class MainActivity : Activity() {
     private lateinit var scoreText: TextView
     private lateinit var hostText: TextView
     private lateinit var reasonsText: TextView
+    private lateinit var detailsText: TextView
     private lateinit var historyText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-
         urlInput = findViewById(R.id.urlInput)
         analyzeButton = findViewById(R.id.analyzeButton)
         resultPanel = findViewById(R.id.resultPanel)
@@ -40,44 +50,81 @@ class MainActivity : Activity() {
         scoreText = findViewById(R.id.scoreText)
         hostText = findViewById(R.id.hostText)
         reasonsText = findViewById(R.id.reasonsText)
+        detailsText = findViewById(R.id.detailsText)
         historyText = findViewById(R.id.historyText)
 
+        findViewById<Button>(R.id.helpButton).setOnClickListener { showHelp() }
+        findViewById<Button>(R.id.settingsButton).setOnClickListener { showSettings() }
+        findViewById<Button>(R.id.scanSharedButton).setOnClickListener {
+            Toast.makeText(this, "Use Compartilhar em outro aplicativo e escolha LinkScanner para analisar um link.", Toast.LENGTH_LONG).show()
+        }
         renderHistory()
         analyzeButton.setOnClickListener { analyze() }
         urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
-                analyze()
-                true
+                analyze(); true
             } else false
+        }
+        createNotificationChannel()
+        handleSharedText(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSharedText(intent)
+    }
+
+    private fun handleSharedText(source: Intent?) {
+        if (source?.action != Intent.ACTION_SEND) return
+        val shared = source.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        if (shared.isBlank()) return
+        val extracted = UrlTextExtractor.extract(shared).firstOrNull()
+        if (extracted != null) {
+            urlInput.setText(extracted)
+            Toast.makeText(this, "Link recebido. Confira o endereço e toque em Analisar link.", Toast.LENGTH_LONG).show()
+        } else {
+            urlInput.setText(shared.take(2048))
+            Toast.makeText(this, "Texto recebido. Não encontrei um link reconhecível.", Toast.LENGTH_LONG).show()
         }
     }
 
     private fun analyze() {
         val input = urlInput.text.toString().trim()
-        if (input.isBlank()) {
-            urlInput.error = "Digite um endereço para analisar."
-            return
-        }
-
+        if (input.isBlank()) { urlInput.error = "Digite ou compartilhe um endereço para analisar."; return }
+        if (input.length > 2048) { urlInput.error = "O endereço deve ter no máximo 2.048 caracteres."; return }
+        val candidate = UrlTextExtractor.extract(input).firstOrNull() ?: input
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(urlInput.windowToken, 0)
         analyzeButton.isEnabled = false
         analyzeButton.text = "Analisando..."
-
         executor.execute {
-            val result = runCatching { OfflineUrlAnalyzer.analyze(input) }
+            val result = runCatching { UrlAnalyzer.analyze(candidate) }
             runOnUiThread {
                 analyzeButton.isEnabled = true
                 analyzeButton.text = "Analisar link"
                 result.onSuccess { scan ->
                     resultPanel.visibility = android.view.View.VISIBLE
                     statusText.text = scan.status
-                    statusText.setTextColor(if (scan.score >= 70) 0xFFB91C1C.toInt() else 0xFFB45309.toInt())
-                    scoreText.text = "Pontuação de risco: ${scan.score}/100"
+                    statusText.setTextColor(when (scan.category) {
+                        "FRAUDE" -> 0xFFB91C1C.toInt()
+                        "SUSPEITO" -> 0xFFB45309.toInt()
+                        else -> 0xFF176661.toInt()
+                    })
+                    scoreText.text = "Pontuação de risco: ${scan.score}/100 • ${scan.riskLevel}"
                     hostText.text = "Domínio: ${scan.host}"
-                    reasonsText.text = scan.reasons.joinToString(separator = "\n") { "• $it" }
-                    saveHistory("${scan.status} — ${scan.host} — ${scan.score}/100")
+                    reasonsText.text = scan.reasons.joinToString("\n") { "• $it" }
+                    detailsText.text = buildString {
+                        append("URL normalizada: ${scan.normalized}\n")
+                        append("Destino final: ${scan.finalUrl}\n")
+                        append("Redirecionamentos verificados: ${scan.redirects}\n")
+                        append("DNS: ${scan.dns}\nTLS: ${scan.tls}\n")
+                        append("Idade do domínio: ${scan.domainAge}\n")
+                        append("Reputação Safe Browsing: não consultada (chave de serviço não configurada no app).")
+                    }
+                    saveHistory("${scan.status} — ${scan.host} — ${scan.score}/100 — ${scan.normalized}")
                     renderHistory()
+                    sendSecurityNotification(scan)
                 }.onFailure {
                     Toast.makeText(this, it.message ?: "Não foi possível analisar esse endereço.", Toast.LENGTH_LONG).show()
                 }
@@ -86,15 +133,67 @@ class MainActivity : Activity() {
     }
 
     private fun saveHistory(entry: String) {
-        val old = preferences.getString("items", "").orEmpty()
-            .split("\n").filter { it.isNotBlank() }
+        val old = preferences.getString("items", "").orEmpty().split("\n").filter { it.isNotBlank() }
         val updated = (listOf(entry) + old).distinct().take(10)
         preferences.edit().putString("items", updated.joinToString("\n")).apply()
     }
 
     private fun renderHistory() {
-        val items = preferences.getString("items", "").orEmpty()
-        historyText.text = if (items.isBlank()) "Suas análises aparecerão aqui." else items
+        historyText.text = preferences.getString("items", "").orEmpty().ifBlank { "Suas análises aparecerão aqui." }
+    }
+
+    private fun showHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Central de ajuda")
+            .setMessage(
+                "Como identificar links perigosos:\n\n" +
+                "• Confira o domínio letra por letra; criminosos podem trocar caracteres ou usar nomes parecidos com marcas conhecidas.\n\n" +
+                "• HTTPS protege a conexão, mas não garante que o site seja legítimo.\n\n" +
+                "• Desconfie de mensagens com urgência, ameaças ou pedidos inesperados de senha e dados bancários.\n\n" +
+                "• Um hiperlink pode mostrar um texto e levar a outro endereço. Confira o destino antes de abrir.\n\n" +
+                "• Typosquatting usa endereços parecidos com os de sites conhecidos.\n\n" +
+                "• Caracteres internacionais podem ser usados para camuflar domínios.\n\n" +
+                "A análise deste protótipo não substitui uma solução profissional e não confirma segurança quando verificações estão indisponíveis."
+            ).setPositiveButton("Entendi", null).show()
+    }
+
+    private fun showSettings() {
+        val protection = preferences.getBoolean("protection", true)
+        val agent = preferences.getBoolean("agent", true)
+        val notifications = preferences.getBoolean("notifications", false)
+        val labels = arrayOf("Ativar verificações locais", "Ativar recebimento de links compartilhados (LinKiller)", "Receber notificações após análises")
+        val checked = booleanArrayOf(protection, agent, notifications)
+        AlertDialog.Builder(this).setTitle("Configurações")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton("Salvar") { _, _ ->
+                preferences.edit().putBoolean("protection", checked[0]).putBoolean("agent", checked[1])
+                    .putBoolean("notifications", checked[2]).apply()
+                Toast.makeText(this, "Preferências salvas neste dispositivo.", Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel("linkscanner_results", "Alertas do LinkScanner", NotificationManager.IMPORTANCE_DEFAULT)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun sendSecurityNotification(scan: Scan) {
+        if (!preferences.getBoolean("notifications", false)) return
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42)
+            return
+        }
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val title = "LinkScanner: ${scan.status}"
+        val message = "${scan.host} • risco ${scan.score}/100"
+        val notification = if (Build.VERSION.SDK_INT >= 26)
+            android.app.Notification.Builder(this, "linkscanner_results")
+        else android.app.Notification.Builder(this)
+        notification.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(message)
+            .setAutoCancel(true)
+        manager.notify(1001, notification.build())
     }
 
     override fun onDestroy() {
@@ -103,68 +202,143 @@ class MainActivity : Activity() {
     }
 }
 
-private data class OfflineScan(
-    val host: String,
-    val score: Int,
-    val status: String,
-    val reasons: List<String>,
+private data class Scan(
+    val host: String, val normalized: String, val finalUrl: String, val score: Int,
+    val status: String, val category: String, val riskLevel: String, val reasons: List<String>,
+    val redirects: Int, val dns: String, val tls: String, val domainAge: String
 )
 
-/**
- * Análise heurística local para a primeira versão.
- * Não acessa a internet e não substitui uma consulta de reputação.
- */
-private object OfflineUrlAnalyzer {
+private object UrlTextExtractor {
+    private val urlRegex = Regex("(?i)(https?://[^\\s<>\"']+|(?:www\\.)?[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}(?:/[^\\s<>\"']*)?)")
+    fun extract(text: String): List<String> = urlRegex.findAll(text)
+        .map { it.value.trimEnd('.', ',', ';', ')', ']', '}') }.distinct().toList()
+}
+
+private object UrlAnalyzer {
     private val shorteners = setOf("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "rb.gy")
-    private val suspiciousWords = listOf("login", "verify", "secure", "account", "update", "password", "banking")
-
-    fun analyze(raw: String): OfflineScan {
+    private val suspiciousWords = listOf("login", "verify", "secure", "account", "update", "password", "banking", "wallet")
+    fun analyze(raw: String): Scan {
         val candidate = if ("://" in raw) raw else "https://$raw"
-        val uri = try { URI(candidate) } catch (_: Exception) {
-            throw IllegalArgumentException("O endereço informado não é uma URL válida.")
-        }
-        val scheme = uri.scheme?.lowercase(Locale.ROOT)
-        if (scheme !in setOf("http", "https")) {
-            throw IllegalArgumentException("Use um endereço HTTP ou HTTPS.")
-        }
-        val rawHost = uri.host ?: throw IllegalArgumentException("Não foi possível identificar o domínio. Confira o endereço.")
-        val host = try { IDN.toASCII(rawHost).lowercase(Locale.ROOT) } catch (_: Exception) {
-            throw IllegalArgumentException("O domínio informado não é válido.")
-        }
-        if (host.isBlank() || host.contains("..")) {
-            throw IllegalArgumentException("O domínio informado não é válido.")
-        }
-
+        if (candidate.length > 2048) throw IllegalArgumentException("O endereço deve ter no máximo 2.048 caracteres.")
+        val parsed = parse(candidate) ?: throw IllegalArgumentException("Informe uma URL HTTP ou HTTPS válida.")
+        val host = parsed.host
         var score = 0
         val reasons = mutableListOf<String>()
-        fun add(points: Int, message: String) {
-            score = (score + points).coerceAtMost(100)
-            reasons += message
-        }
-
-        if (scheme == "http") add(20, "O endereço utiliza HTTP em vez de HTTPS.")
-        if (uri.userInfo != null) add(30, "O endereço contém credenciais antes do domínio, uma técnica que pode confundir o usuário.")
-        if (host.startsWith("xn--") || host.split('.').any { it.startsWith("xn--") }) {
-            add(25, "O domínio utiliza codificação internacional (Punycode); confira se não imita outro site.")
-        }
-        if (host.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) {
-            add(25, "O endereço utiliza um IP diretamente em vez de um nome de domínio.")
-        }
+        fun add(points: Int, message: String) { score = (score + points).coerceAtMost(100); reasons += message }
+        if (parsed.scheme == "http") add(20, "O endereço utiliza HTTP, sem criptografia na conexão.")
+        if (parsed.rawUserInfo != null) add(30, "Há credenciais antes do domínio, padrão que pode esconder o destino real.")
+        if (host.split('.').any { it.startsWith("xn--") }) add(25, "O domínio usa Punycode; confira se não imita outro endereço.")
+        if (host.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) add(25, "O endereço usa um IP diretamente.")
         if (host.count { it == '.' } >= 4) add(15, "O domínio possui muitos níveis de subdomínios.")
-        if (host in shorteners) add(15, "O endereço usa um encurtador; o destino real não foi expandido nesta versão.")
-        if (uri.port != -1 && uri.port !in setOf(80, 443)) add(10, "O endereço utiliza uma porta fora do padrão.")
-        val lowerUrl = candidate.lowercase(Locale.ROOT)
-        if (suspiciousWords.any { it in lowerUrl }) add(10, "O endereço contém termos frequentemente usados em páginas de autenticação; isso não prova fraude.")
+        if (host in shorteners) add(15, "O endereço usa um encurtador.")
+        if (parsed.port != -1 && parsed.port !in setOf(80, 443)) add(10, "O endereço usa uma porta fora do padrão.")
+        if (suspiciousWords.any { it in candidate.lowercase(Locale.ROOT) }) add(10, "O endereço contém termos comuns em páginas de autenticação; isso isoladamente não prova fraude.")
 
-        if (reasons.isEmpty()) reasons += "Nenhum dos indicadores locais implementados foi encontrado."
-        reasons += "A reputação do endereço não foi consultada: Google Safe Browsing ainda não está integrado nesta versão."
-        reasons += "DNS, certificado TLS e redirecionamentos não foram verificados nesta versão."
-
-        val status = when {
-            score >= 70 -> "Fraude"
-            score >= 25 -> "Suspeito"
-            else -> "Suspeito — análise incompleta"
+        var finalUri = parsed
+        val chain = mutableListOf(parsed.toString())
+        var redirectCount = 0
+        try {
+            repeat(5) {
+                val connection = (URL(finalUri.toString()).openConnection() as HttpURLConnection)
+                connection.instanceFollowRedirects = false
+                connection.requestMethod = "HEAD"
+                connection.connectTimeout = 1500
+                connection.readTimeout = 1500
+                connection.setRequestProperty("User-Agent", "LinkScanner-Android/0.2")
+                try {
+                    val code = connection.responseCode
+                    val location = connection.getHeaderField("Location")
+                    if (code in 300..399 && !location.isNullOrBlank()) {
+                        val next = finalUri.resolve(location)
+                        if (next.scheme !in setOf("http", "https") || next.host.isNullOrBlank()) return@repeat
+                        if (next.scheme == "http") {
+                            add(0, "Um redirecionamento leva a HTTP; a verificação foi interrompida antes de acessar o destino sem criptografia.")
+                            return@repeat
+                        }
+                        finalUri = next
+                        chain += next.toString()
+                        redirectCount++
+                    } else return@repeat
+                } finally { connection.disconnect() }
+            }
+        } catch (_: Exception) {
+            reasons += "Não foi possível verificar todos os redirecionamentos (servidor pode bloquear HEAD ou estar indisponível)."
         }
-        return OfflineScan(host, score, status, reasons)
+        if (redirectCount >= 3) add(30, "O endereço passou por vários redirecionamentos.")
+        if (redirectCount > 0 && !sameSite(host, finalUri.host.lowercase(Locale.ROOT))) add(20, "O link redireciona para um domínio diferente.")
+        val finalHost = finalUri.host.lowercase(Locale.ROOT)
+        var dns = "Não verificado"
+        var tls = "Não verificado"
+        try {
+            InetAddress.getAllByName(finalHost)
+            dns = "Resolvido"
+        } catch (_: Exception) {
+            dns = "Falhou"
+            add(55, "O domínio não pôde ser resolvido pelo DNS.")
+        }
+        if (finalUri.scheme == "https") {
+            try {
+                val tlsConnection = URL(finalUri.toString()).openConnection() as HttpsURLConnection
+                tlsConnection.connectTimeout = 1800
+                tlsConnection.readTimeout = 1800
+                tlsConnection.requestMethod = "HEAD"
+                tlsConnection.connect()
+                tls = "Certificado válido"
+                tlsConnection.disconnect()
+            } catch (_: Exception) {
+                tls = "Não confirmado"
+                add(25, "Não foi possível validar o certificado TLS do destino.")
+            }
+        } else {
+            tls = "Não utiliza HTTPS"
+        }
+        val age = lookupDomainAge(finalHost)
+        if (age.first != null && age.first!! < 30) add(35, "O domínio foi registrado há menos de 30 dias.")
+        if (age.first != null && age.first!! < 7) add(10, "O domínio foi registrado há menos de 7 dias.")
+        if (reasons.isEmpty()) reasons += "Nenhum indicador local de risco foi encontrado."
+        reasons += "A reputação Google Safe Browsing não foi consultada nesta versão."
+        reasons += "DNS e TLS são sinais técnicos; HTTPS ou certificado válido não garantem que o site seja legítimo."
+        val category = when { score >= 70 -> "FRAUDE"; score >= 25 -> "SUSPEITO"; else -> "INCONCLUSIVO" }
+        val status = when (category) {
+            "FRAUDE" -> "Fraude"
+            "SUSPEITO" -> "Suspeito"
+            else -> "Sem sinais locais — análise incompleta"
+        }
+        val risk = when { score >= 80 -> "Crítico"; score >= 50 -> "Alto"; score >= 25 -> "Moderado"; else -> "Baixo" }
+        return Scan(finalHost, parsed.toString(), finalUri.toString(), score, status, category, risk, reasons, redirectCount, dns, tls, age.second)
+    }
+
+    private fun parse(value: String): URI? = try {
+        val uri = URI(value)
+        if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https")) return null
+        val rawHost = uri.host ?: return null
+        val asciiHost = IDN.toASCII(rawHost).lowercase(Locale.ROOT)
+        if (asciiHost.isBlank() || asciiHost.contains("..")) return null
+        URI(uri.scheme.lowercase(Locale.ROOT), uri.rawUserInfo, asciiHost, uri.port, uri.rawPath, uri.rawQuery, uri.rawFragment)
+    } catch (_: Exception) { null }
+
+    private fun sameSite(a: String, b: String): Boolean = a == b || a.endsWith(".$b") || b.endsWith(".$a")
+
+    private fun lookupDomainAge(host: String): Pair<Long?, String> {
+        val domain = host.split('.').takeLast(2).joinToString(".")
+        return try {
+            val connection = URL("https://rdap.org/domain/${Uri.encode(domain)}").openConnection() as HttpURLConnection
+            connection.connectTimeout = 1800; connection.readTimeout = 1800
+            connection.setRequestProperty("Accept", "application/rdap+json")
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            connection.disconnect()
+            val json = org.json.JSONObject(body)
+            val events = json.optJSONArray("events")
+            var registration: String? = null
+            if (events != null) for (i in 0 until events.length()) {
+                val event = events.optJSONObject(i) ?: continue
+                if (event.optString("eventAction").contains("registration", true)) registration = event.optString("eventDate")
+            }
+            val date = registration?.take(10)?.let { java.time.LocalDate.parse(it) }
+            if (date != null) {
+                val days = java.time.temporal.ChronoUnit.DAYS.between(date, java.time.LocalDate.now()).coerceAtLeast(0)
+                days to "$days dias (RDAP)"
+            } else null to "Não informado pelo RDAP"
+        } catch (_: Exception) { null to "Indisponível" }
     }
 }
