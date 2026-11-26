@@ -8,7 +8,7 @@ O projeto é dividido em três partes:
 - **Aplicativo Android (Kotlin):** parte principal do projeto, conforme o levantamento de requisitos. Ainda será criado e reaproveitará o motor.
 - **Demonstração web (Kotlin):** versão simples, apenas para apresentação rápida. O grupo decidiu **não** usar Payload CMS nem arquivos JavaScript/TypeScript.
 
-> **Estado atual:** o motor de análise está completo no repositório. O aplicativo Android e a demonstração web ainda não foram criados.
+> **Estado atual:** o motor de análise possui testes automatizados. A demonstração web em HTML/Kotlin foi implementada e precisa ser validada no Codespaces. O aplicativo Android ainda será criado.
 
 ---
 
@@ -17,7 +17,7 @@ O projeto é dividido em três partes:
 | Documento | Descrição |
 |---|---|
 | [Funcionamento do aplicativo](docs/FUNCIONAMENTO_DO_APP.md) | Apresenta o objetivo, o fluxo esperado de utilização, os critérios de classificação e os resultados da análise. |
-| [Backend](docs/BACKEND.md) | Documenta a arquitetura Kotlin, o processamento das URLs, as heurísticas, as integrações e os testes. |
+| [Backend](docs/BACKEND.md) | Documenta a arquitetura Kotlin, o processamento das URLs, as heurísticas, as integrações e os testes. |\n| [Demonstração web](docs/DEMONSTRACAO_WEB.md) | Instruções para executar a interface HTML local servida pelo backend Kotlin. |
 | [Documentação do projeto](docs/DOCUMENTACAO_DO_PROJETO.md) | Decisões do grupo, rastreabilidade com os requisitos, lacunas conhecidas e próximos passos. |
 
 ## Tecnologias utilizadas
@@ -57,7 +57,7 @@ A organização interna de cada módulo está descrita em sua respectiva documen
 
 ## Status do projeto
 
-O LinkScanner encontra-se em desenvolvimento. O motor de análise está pronto e testado; o aplicativo Android e a demonstração web são as próximas etapas. O protótipo visual feito no Figma Make serve apenas como referência de design (pasta `design/`).
+O LinkScanner encontra-se em desenvolvimento. O motor de análise possui testes automatizados; a demonstração web foi adicionada e aguarda validação de execução no Codespaces. O aplicativo Android permanece pendente. O protótipo visual feito no Figma Make serve apenas como referência de design (pasta `design/`).
 
 ## Segurança
 
