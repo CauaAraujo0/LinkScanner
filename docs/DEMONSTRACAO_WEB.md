@@ -42,13 +42,13 @@ A aplicação informa no terminal o endereço local, por padrão:
 http://127.0.0.1:8080
 ```
 
-Abra esse endereço no navegador do ambiente. Se a porta 8080 já estiver ocupada, escolha outra porta:
+No Codespaces, abra a aba **Ports** (Portas), encaminhe a porta `8080` se ela não aparecer automaticamente e abra o endereço disponibilizado pelo Codespaces. Mantenha a visibilidade da porta como **Private**. O servidor continua escutando apenas em `127.0.0.1` dentro do ambiente.\n\nSe a porta 8080 já estiver ocupada, escolha outra porta:
 
 ```bash
 LINKSCANNER_WEB_PORT=8081 ./gradlew runWeb
 ```
 
-Nesse caso, use `http://127.0.0.1:8081`.
+Nesse caso, encaminhe a porta `8081` na aba **Ports** e abra o endereço privado disponibilizado pelo Codespaces.
 
 Para habilitar a consulta do Google Safe Browsing, defina a variável de ambiente antes de iniciar o servidor:
 
