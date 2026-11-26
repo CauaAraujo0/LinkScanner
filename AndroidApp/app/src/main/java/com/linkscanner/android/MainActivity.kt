@@ -39,6 +39,9 @@ class MainActivity : Activity() {
     private lateinit var reasonsText: TextView
     private lateinit var detailsText: TextView
     private lateinit var historyText: TextView
+    private lateinit var alertText: TextView
+    private lateinit var pageSubtitle: TextView
+    private var currentPage: String = "scanner"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,13 +55,40 @@ class MainActivity : Activity() {
         reasonsText = findViewById(R.id.reasonsText)
         detailsText = findViewById(R.id.detailsText)
         historyText = findViewById(R.id.historyText)
+        alertText = findViewById(R.id.alertText)
+        pageSubtitle = findViewById(R.id.pageSubtitle)
 
-        findViewById<Button>(R.id.helpButton).setOnClickListener { showHelp() }
-        findViewById<Button>(R.id.settingsButton).setOnClickListener { showSettings() }
+        findViewById<Button>(R.id.menuButton).setOnClickListener {
+            if (currentPage == "menu") showPage("scanner") else showPage("menu")
+        }
+        findViewById<Button>(R.id.navScannerButton).setOnClickListener { showPage("scanner") }
+        findViewById<Button>(R.id.navHistoryButton).setOnClickListener { showPage("history") }
+        findViewById<Button>(R.id.navAlertsButton).setOnClickListener { showPage("alerts") }
+        findViewById<Button>(R.id.navSettingsButton).setOnClickListener { showPage("settings") }
         findViewById<Button>(R.id.scanSharedButton).setOnClickListener {
             Toast.makeText(this, "Use Compartilhar em outro aplicativo e escolha LinkScanner para analisar um link.", Toast.LENGTH_LONG).show()
         }
+        findViewById<Button>(R.id.protectionToggleButton).setOnClickListener {
+            preferences.edit().putBoolean("protection", !preferences.getBoolean("protection", true)).apply()
+            renderSettingsPage()
+        }
+        findViewById<Button>(R.id.agentToggleButton).setOnClickListener {
+            preferences.edit().putBoolean("agent", !preferences.getBoolean("agent", true)).apply()
+            renderSettingsPage()
+        }
+        findViewById<Button>(R.id.notificationsToggleButton).setOnClickListener {
+            preferences.edit().putBoolean("notifications", !preferences.getBoolean("notifications", false)).apply()
+            renderSettingsPage()
+            if (preferences.getBoolean("notifications", false) && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42)
+            }
+        }
+        findViewById<Button>(R.id.helpPageButton).setOnClickListener { showHelp() }
         renderHistory()
+        renderAlerts()
+        renderSettingsPage()
+        showPage("scanner")
         analyzeButton.setOnClickListener { analyze() }
         urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -139,7 +169,59 @@ class MainActivity : Activity() {
     }
 
     private fun renderHistory() {
-        historyText.text = preferences.getString("items", "").orEmpty().ifBlank { "Suas análises aparecerão aqui." }
+        val items = preferences.getString("items", "").orEmpty().split("\\n").filter { it.isNotBlank() }
+        historyText.text = if (items.isEmpty()) "Nenhuma análise realizada ainda. Acesse o Scanner de links para começar."
+        else items.joinToString("\\n\\n") { "• $it" }
+    }
+
+    private fun renderAlerts() {
+        val alerts = preferences.getString("items", "").orEmpty().split("\\n")
+            .filter { it.isNotBlank() && (it.contains("Fraude", true) || it.contains("Suspeito", true)) }
+        alertText.text = if (alerts.isEmpty()) "Nenhum alerta registrado até agora. Quando uma análise identificar um link suspeito ou fraude, ela aparecerá aqui."
+        else alerts.joinToString("\\n\\n") { "⚠  $it" }
+    }
+
+    private fun renderSettingsPage() {
+        val protection = preferences.getBoolean("protection", true)
+        val agent = preferences.getBoolean("agent", true)
+        val notifications = preferences.getBoolean("notifications", false)
+        findViewById<Button>(R.id.protectionToggleButton).text =
+            "Verificações locais: " + if (protection) "ativadas" else "desativadas"
+        findViewById<Button>(R.id.agentToggleButton).text =
+            "LinKiller: " + if (agent) "ativado" else "desativado"
+        findViewById<Button>(R.id.notificationsToggleButton).text =
+            "Notificações: " + if (notifications) "ativadas" else "desativadas"
+    }
+
+    private fun showPage(page: String) {
+        currentPage = page
+        val pages = mapOf(
+            "menu" to R.id.menuPage,
+            "scanner" to R.id.scannerPage,
+            "history" to R.id.historyPage,
+            "alerts" to R.id.alertsPage,
+            "settings" to R.id.settingsPage
+        )
+        pages.forEach { (name, id) ->
+            findViewById<LinearLayout>(id).visibility =
+                if (name == page) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        pageSubtitle.text = when (page) {
+            "menu" -> "Navegação"
+            "history" -> "Suas verificações recentes"
+            "alerts" -> "Avisos de segurança"
+            "settings" -> "Preferências do aplicativo"
+            else -> "Proteção contra links suspeitos"
+        }
+        if (page == "history") renderHistory()
+        if (page == "alerts") renderAlerts()
+        if (page == "settings") renderSettingsPage()
+        findViewById<android.widget.ScrollView>(R.id.pageScroll).scrollTo(0, 0)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (currentPage != "scanner") showPage("scanner") else super.onBackPressed()
     }
 
     private fun showHelp() {
@@ -155,21 +237,6 @@ class MainActivity : Activity() {
                 "• Caracteres internacionais podem ser usados para camuflar domínios.\n\n" +
                 "A análise deste protótipo não substitui uma solução profissional e não confirma segurança quando verificações estão indisponíveis."
             ).setPositiveButton("Entendi", null).show()
-    }
-
-    private fun showSettings() {
-        val protection = preferences.getBoolean("protection", true)
-        val agent = preferences.getBoolean("agent", true)
-        val notifications = preferences.getBoolean("notifications", false)
-        val labels = arrayOf("Ativar verificações locais", "Ativar recebimento de links compartilhados (LinKiller)", "Receber notificações após análises")
-        val checked = booleanArrayOf(protection, agent, notifications)
-        AlertDialog.Builder(this).setTitle("Configurações")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton("Salvar") { _, _ ->
-                preferences.edit().putBoolean("protection", checked[0]).putBoolean("agent", checked[1])
-                    .putBoolean("notifications", checked[2]).apply()
-                Toast.makeText(this, "Preferências salvas neste dispositivo.", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun createNotificationChannel() {
