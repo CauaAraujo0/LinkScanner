@@ -1,178 +1,386 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F8F8"
-    android:fillViewport="true">
+    android:orientation="vertical"
+    android:background="#F4F8F8">
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="22dp">
-        <TextView
-            android:layout_width="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:background="#FFFFFF">
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="LinkScanner"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="LinkScanner"
+                android:textColor="#176661"
+                android:textSize="25sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/pageSubtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Proteção contra links suspeitos"
+                android:textColor="#718487"
+                android:textSize="12sp" />
+        </LinearLayout>
+        <Button
+            android:id="@+id/menuButton"
+            android:layout_width="52dp"
+            android:layout_height="48dp"
+            android:backgroundTint="#E6F3F2"
+            android:text="☰"
             android:textColor="#176661"
-            android:textSize="30sp"
-            android:textStyle="bold" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Analise um endereço antes de acessá-lo."
-            android:textColor="#29464D"
-            android:textSize="16sp" />
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal">
-            <Button
-                android:id="@+id/helpButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Ajuda"
-                android:textAllCaps="false" />
-            <Button
-                android:id="@+id/settingsButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Configurações"
-                android:textAllCaps="false" />
-        </LinearLayout>
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
-            android:text="Endereço para analisar"
-            android:textColor="#17343D"
-            android:textStyle="bold" />
-        <EditText
-            android:id="@+id/urlInput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:backgroundTint="#4DAAA5"
-            android:hint="https://exemplo.com"
-            android:inputType="textUri"
-            android:autofillHints="url"
-            android:minHeight="56dp"
-            android:padding="12dp"
-            android:singleLine="true"
-            android:textColor="#17343D"
-            android:textColorHint="#718487" />
-        <Button
-            android:id="@+id/analyzeButton"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="12dp"
-            android:backgroundTint="#087D78"
-            android:text="Analisar link"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp" />
-        <Button
-            android:id="@+id/scanSharedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Como analisar um link de outro app"
-            android:textAllCaps="false" />
-        <LinearLayout
-            android:id="@+id/resultPanel"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:background="#FFFFFF"
-            android:orientation="vertical"
-            android:padding="16dp"
-            android:visibility="gone">
-            <TextView
-                android:id="@+id/statusText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="#B45309"
-                android:textSize="21sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/scoreText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textColor="#17343D"
-                android:textSize="16sp" />
-            <TextView
-                android:id="@+id/hostText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textColor="#29464D"
-                android:textSize="14sp" />
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="O que encontramos"
-                android:textColor="#17343D"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/reasonsText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:lineSpacingExtra="5dp"
-                android:textColor="#29464D"
-                android:textSize="14sp" />
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="Detalhes técnicos"
-                android:textColor="#17343D"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/detailsText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="7dp"
-                android:lineSpacingExtra="4dp"
-                android:textColor="#29464D"
-                android:textSize="13sp" />
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:background="#FFF7E6"
-                android:padding="12dp"
-                android:text="A reputação do Google Safe Browsing não está conectada nesta versão. Resultado inconclusivo não significa que o site seja seguro."
-                android:textColor="#80530A"
-                android:textSize="13sp" />
-        </LinearLayout>
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="26dp"
-            android:text="Análises recentes"
-            android:textColor="#17343D"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-        <TextView
-            android:id="@+id/historyText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Suas análises aparecerão aqui."
-            android:textColor="#29464D"
-            android:textSize="13sp" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="LinkScanner • versão 0.2.0"
-            android:textColor="#718487"
-            android:textSize="12sp" />
+            android:textSize="24sp"
+            android:contentDescription="Abrir menu de navegação"
+            android:minWidth="0dp"
+            android:padding="0dp" />
     </LinearLayout>
-</ScrollView>
+
+    <ScrollView
+        android:id="@+id/pageScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <LinearLayout
+                android:id="@+id/menuPage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Menu principal"
+                    android:textColor="#17343D"
+                    android:textSize="23sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="18dp"
+                    android:text="Escolha uma área do LinkScanner."
+                    android:textColor="#718487"
+                    android:textSize="14sp" />
+                <Button
+                    android:id="@+id/navScannerButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:layout_marginBottom="10dp"
+                    android:backgroundTint="#087D78"
+                    android:text="⌕   Scanner de links"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+                <Button
+                    android:id="@+id/navHistoryButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:layout_marginBottom="10dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="◷   Histórico"
+                    android:textAllCaps="false"
+                    android:textColor="#176661"
+                    android:textSize="16sp" />
+                <Button
+                    android:id="@+id/navAlertsButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:layout_marginBottom="10dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="⚑   Alertas"
+                    android:textAllCaps="false"
+                    android:textColor="#176661"
+                    android:textSize="16sp" />
+                <Button
+                    android:id="@+id/navSettingsButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="⚙   Configurações"
+                    android:textAllCaps="false"
+                    android:textColor="#176661"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/scannerPage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Analise um endereço antes de acessá-lo."
+                    android:textColor="#29464D"
+                    android:textSize="16sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:text="Endereço para analisar"
+                    android:textColor="#17343D"
+                    android:textStyle="bold" />
+                <EditText
+                    android:id="@+id/urlInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:backgroundTint="#4DAAA5"
+                    android:hint="https://exemplo.com"
+                    android:inputType="textUri"
+                    android:autofillHints="url"
+                    android:minHeight="56dp"
+                    android:padding="12dp"
+                    android:singleLine="true"
+                    android:textColor="#17343D"
+                    android:textColorHint="#718487" />
+                <Button
+                    android:id="@+id/analyzeButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="#087D78"
+                    android:text="Analisar link"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+                <Button
+                    android:id="@+id/scanSharedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Como analisar um link de outro app"
+                    android:textAllCaps="false" />
+                <LinearLayout
+                    android:id="@+id/resultPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:background="#FFFFFF"
+                    android:orientation="vertical"
+                    android:padding="16dp"
+                    android:visibility="gone">
+                    <TextView
+                        android:id="@+id/statusText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="#B45309"
+                        android:textSize="21sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/scoreText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="#17343D"
+                        android:textSize="16sp" />
+                    <TextView
+                        android:id="@+id/hostText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="#29464D"
+                        android:textSize="14sp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="O que encontramos"
+                        android:textColor="#17343D"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/reasonsText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingExtra="5dp"
+                        android:textColor="#29464D"
+                        android:textSize="14sp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="Detalhes técnicos"
+                        android:textColor="#17343D"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/detailsText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="7dp"
+                        android:lineSpacingExtra="4dp"
+                        android:textColor="#29464D"
+                        android:textSize="13sp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="#FFF7E6"
+                        android:padding="12dp"
+                        android:text="A reputação do Google Safe Browsing não está conectada nesta versão. Resultado inconclusivo não significa que o site seja seguro."
+                        android:textColor="#80530A"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/historyPage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Histórico de análises"
+                    android:textColor="#17343D"
+                    android:textSize="23sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="16dp"
+                    android:text="As últimas verificações realizadas neste dispositivo."
+                    android:textColor="#718487"
+                    android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/historyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="#FFFFFF"
+                    android:padding="16dp"
+                    android:text="Suas análises aparecerão aqui."
+                    android:textColor="#29464D"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/alertsPage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Central de alertas"
+                    android:textColor="#17343D"
+                    android:textSize="23sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="16dp"
+                    android:text="Análises classificadas como suspeitas ou fraude."
+                    android:textColor="#718487"
+                    android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/alertText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="#FFFFFF"
+                    android:padding="16dp"
+                    android:text="Nenhum alerta registrado."
+                    android:textColor="#29464D"
+                    android:textSize="14sp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="#FFF7E6"
+                    android:padding="12dp"
+                    android:text="Os alertas são gerados pelas verificações disponíveis no protótipo. A reputação Safe Browsing ainda não está conectada."
+                    android:textColor="#80530A"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/settingsPage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Configurações"
+                    android:textColor="#17343D"
+                    android:textSize="23sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="16dp"
+                    android:text="Gerencie as preferências do aplicativo."
+                    android:textColor="#718487"
+                    android:textSize="14sp" />
+                <Button
+                    android:id="@+id/protectionToggleButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="Verificações locais: ativadas"
+                    android:textAllCaps="false"
+                    android:textColor="#176661" />
+                <Button
+                    android:id="@+id/agentToggleButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="LinKiller: ativado"
+                    android:textAllCaps="false"
+                    android:textColor="#176661" />
+                <Button
+                    android:id="@+id/notificationsToggleButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="Notificações: desativadas"
+                    android:textAllCaps="false"
+                    android:textColor="#176661" />
+                <Button
+                    android:id="@+id/helpPageButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:backgroundTint="#E6F3F2"
+                    android:text="Central de ajuda"
+                    android:textAllCaps="false"
+                    android:textColor="#176661" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="As preferências são salvas neste dispositivo. O LinKiller recebe links compartilhados pelo usuário; ele não monitora outros aplicativos continuamente."
+                    android:textColor="#718487"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
