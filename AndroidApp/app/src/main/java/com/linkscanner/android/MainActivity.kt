@@ -217,7 +217,7 @@ private object UrlTextExtractor {
 private object UrlAnalyzer {
     private val shorteners = setOf("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "rb.gy")
     private val suspiciousWords = listOf("login", "verify", "secure", "account", "update", "password", "banking", "wallet")
-    fun analyze(raw: String): Scan {
+    fun analyze(raw: String, networkChecks: Boolean = true): Scan {
         val candidate = if ("://" in raw) raw else "https://$raw"
         if (candidate.length > 2048) throw IllegalArgumentException("O endereço deve ter no máximo 2.048 caracteres.")
         val parsed = parse(candidate) ?: throw IllegalArgumentException("Informe uma URL HTTP ou HTTPS válida.")
@@ -235,10 +235,10 @@ private object UrlAnalyzer {
         if (suspiciousWords.any { it in candidate.lowercase(Locale.ROOT) }) add(10, "O endereço contém termos comuns em páginas de autenticação; isso isoladamente não prova fraude.")
 
         var finalUri = parsed
-        val chain = mutableListOf(parsed.toString())
         var redirectCount = 0
-        try {
-            repeat(5) {
+        var keepFollowing = true
+        while (keepFollowing && redirectCount < 5) {
+            try {
                 val connection = (URL(finalUri.toString()).openConnection() as HttpURLConnection)
                 connection.instanceFollowRedirects = false
                 connection.requestMethod = "HEAD"
@@ -250,51 +250,54 @@ private object UrlAnalyzer {
                     val location = connection.getHeaderField("Location")
                     if (code in 300..399 && !location.isNullOrBlank()) {
                         val next = finalUri.resolve(location)
-                        if (next.scheme !in setOf("http", "https") || next.host.isNullOrBlank()) return@repeat
-                        if (next.scheme == "http") {
-                            add(0, "Um redirecionamento leva a HTTP; a verificação foi interrompida antes de acessar o destino sem criptografia.")
-                            return@repeat
+                        if (next.scheme !in setOf("http", "https") || next.host.isNullOrBlank()) keepFollowing = false
+                        else if (next.scheme == "http") {
+                            reasons += "Um redirecionamento leva a HTTP; a verificação foi interrompida antes de acessar o destino sem criptografia."
+                            keepFollowing = false
+                        } else {
+                            finalUri = next
+                            redirectCount++
                         }
-                        finalUri = next
-                        chain += next.toString()
-                        redirectCount++
-                    } else return@repeat
+                    } else keepFollowing = false
                 } finally { connection.disconnect() }
+            } catch (_: Exception) {
+                reasons += "Não foi possível verificar todos os redirecionamentos (o servidor pode bloquear HEAD ou a conexão pode estar indisponível)."
+                keepFollowing = false
             }
-        } catch (_: Exception) {
-            reasons += "Não foi possível verificar todos os redirecionamentos (servidor pode bloquear HEAD ou estar indisponível)."
         }
         if (redirectCount >= 3) add(30, "O endereço passou por vários redirecionamentos.")
         if (redirectCount > 0 && !sameSite(host, finalUri.host.lowercase(Locale.ROOT))) add(20, "O link redireciona para um domínio diferente.")
         val finalHost = finalUri.host.lowercase(Locale.ROOT)
         var dns = "Não verificado"
         var tls = "Não verificado"
-        try {
-            InetAddress.getAllByName(finalHost)
-            dns = "Resolvido"
-        } catch (_: Exception) {
-            dns = "Falhou"
-            add(55, "O domínio não pôde ser resolvido pelo DNS.")
-        }
-        if (finalUri.scheme == "https") {
+        var age = "Não verificado"
+        if (networkChecks) {
             try {
-                val tlsConnection = URL(finalUri.toString()).openConnection() as HttpsURLConnection
-                tlsConnection.connectTimeout = 1800
-                tlsConnection.readTimeout = 1800
-                tlsConnection.requestMethod = "HEAD"
-                tlsConnection.connect()
-                tls = "Certificado válido"
-                tlsConnection.disconnect()
+                InetAddress.getAllByName(finalHost)
+                dns = "Resolvido"
             } catch (_: Exception) {
-                tls = "Não confirmado"
-                add(25, "Não foi possível validar o certificado TLS do destino.")
+                dns = "Falhou"
+                add(55, "O domínio não pôde ser resolvido pelo DNS.")
             }
-        } else {
-            tls = "Não utiliza HTTPS"
-        }
-        val age = lookupDomainAge(finalHost)
-        if (age.first != null && age.first!! < 30) add(35, "O domínio foi registrado há menos de 30 dias.")
-        if (age.first != null && age.first!! < 7) add(10, "O domínio foi registrado há menos de 7 dias.")
+            if (finalUri.scheme == "https") {
+                try {
+                    val tlsConnection = URL(finalUri.toString()).openConnection() as HttpsURLConnection
+                    tlsConnection.connectTimeout = 1800
+                    tlsConnection.readTimeout = 1800
+                    tlsConnection.requestMethod = "HEAD"
+                    tlsConnection.connect()
+                    tls = "Certificado válido"
+                    tlsConnection.disconnect()
+                } catch (_: Exception) {
+                    tls = "Não confirmado"
+                    add(25, "Não foi possível validar o certificado TLS do destino.")
+                }
+            } else tls = "Não utiliza HTTPS"
+            val domainAge = lookupDomainAge(finalHost)
+            age = domainAge.second
+            if (domainAge.first != null && domainAge.first < 30) add(35, "O domínio foi registrado há menos de 30 dias.")
+            if (domainAge.first != null && domainAge.first < 7) add(10, "O domínio foi registrado há menos de 7 dias.")
+        } else reasons += "As verificações de rede foram desativadas nas configurações."
         if (reasons.isEmpty()) reasons += "Nenhum indicador local de risco foi encontrado."
         reasons += "A reputação Google Safe Browsing não foi consultada nesta versão."
         reasons += "DNS e TLS são sinais técnicos; HTTPS ou certificado válido não garantem que o site seja legítimo."
@@ -305,7 +308,7 @@ private object UrlAnalyzer {
             else -> "Sem sinais locais — análise incompleta"
         }
         val risk = when { score >= 80 -> "Crítico"; score >= 50 -> "Alto"; score >= 25 -> "Moderado"; else -> "Baixo" }
-        return Scan(finalHost, parsed.toString(), finalUri.toString(), score, status, category, risk, reasons, redirectCount, dns, tls, age.second)
+        return Scan(finalHost, parsed.toString(), finalUri.toString(), score, status, category, risk, reasons, redirectCount, dns, tls, age)
     }
 
     private fun parse(value: String): URI? {
