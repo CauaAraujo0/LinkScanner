@@ -127,6 +127,9 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra("open_settings", false) && ::pageSubtitle.isInitialized) {
+            showPage("settings")
+        }
         handleSharedText(intent)
     }
 
