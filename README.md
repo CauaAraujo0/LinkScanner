@@ -2,12 +2,13 @@
 
 O **LinkScanner** é um projeto de segurança voltado à análise de URLs. Seu objetivo é identificar características associadas a links maliciosos, tentativas de phishing e imitações de domínios legítimos, apresentando uma classificação acompanhada dos motivos que levaram ao resultado.
 
-O projeto é dividido em duas partes principais:
+O projeto é dividido em três partes:
 
-- **Frontend:** interface web responsável pela interação com o usuário.
-- **Backend:** motor de análise desenvolvido em Kotlin/JVM, responsável pelo processamento e classificação das URLs.
+- **Motor de análise (`BackEnd/`):** Kotlin/JVM, responsável pelo processamento e classificação das URLs. Já existe e possui testes automatizados.
+- **Aplicativo Android (Kotlin):** parte principal do projeto, conforme o levantamento de requisitos. Ainda será criado e reaproveitará o motor.
+- **Demonstração web (Kotlin):** versão simples, apenas para apresentação rápida. O grupo decidiu **não** usar Payload CMS nem arquivos JavaScript/TypeScript.
 
-> **Estado atual:** o frontend e o backend estão presentes no repositório, mas ainda não estão integrados. A análise completa pela interface web é uma etapa futura do projeto.
+> **Estado atual:** o motor de análise está completo no repositório. O aplicativo Android e a demonstração web ainda não foram criados.
 
 ---
 
@@ -16,24 +17,22 @@ O projeto é dividido em duas partes principais:
 | Documento | Descrição |
 |---|---|
 | [Funcionamento do aplicativo](docs/FUNCIONAMENTO_DO_APP.md) | Apresenta o objetivo, o fluxo esperado de utilização, os critérios de classificação e os resultados da análise. |
-| [Frontend](docs/FRONTEND.md) | Explica as tecnologias, a organização e a execução da interface web. |
 | [Backend](docs/BACKEND.md) | Documenta a arquitetura Kotlin, o processamento das URLs, as heurísticas, as integrações e os testes. |
+| [Documentação do projeto](docs/DOCUMENTACAO_DO_PROJETO.md) | Decisões do grupo, rastreabilidade com os requisitos, lacunas conhecidas e próximos passos. |
 
 ## Tecnologias utilizadas
 
-**Frontend**
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-- Payload CMS
-
-**Backend**
+**Motor de análise**
 - Kotlin/JVM
 - Gradle
-- Retrofit
-- Google Safe Browsing
+- Kotlin Coroutines
+- Retrofit e OkHttp
+- Google Safe Browsing API v5
 - JUnit
+
+**Aplicativo Android (planejado)**
+- Kotlin, Android Studio, Activity, Fragment e ViewModel
+- Room (SQLite), WorkManager e notificações do Android
 
 Consulte as documentações específicas para conhecer os requisitos e procedimentos de execução de cada parte.
 
@@ -44,10 +43,12 @@ LinkScanner/
 ├── README.md
 ├── docs/
 │   ├── FUNCIONAMENTO_DO_APP.md
-│   ├── FRONTEND.md
-│   └── BACKEND.md
-├── figma-frontend/
-│   └── Aplicação web
+│   ├── BACKEND.md
+│   └── DOCUMENTACAO_DO_PROJETO.md
+├── design/
+│   ├── PALETA.md
+│   ├── telas/               capturas do protótipo (referência visual)
+│   └── linkkiller/          imagens do mascote
 └── BackEnd/
     └── Motor de análise Kotlin/JVM
 ```
@@ -56,13 +57,13 @@ A organização interna de cada módulo está descrita em sua respectiva documen
 
 ## Status do projeto
 
-O LinkScanner encontra-se em desenvolvimento. A interface web e o motor de análise estão sendo desenvolvidos separadamente, com integração entre as duas partes prevista para uma etapa posterior.
+O LinkScanner encontra-se em desenvolvimento. O motor de análise está pronto e testado; o aplicativo Android e a demonstração web são as próximas etapas. O protótipo visual feito no Figma Make serve apenas como referência de design (pasta `design/`).
 
 ## Segurança
 
 - Não versione chaves de API, tokens, senhas ou outras credenciais.
 - Utilize variáveis de ambiente ou arquivos locais ignorados pelo Git para armazenar informações sensíveis.
-- Não exponha credenciais de serviços externos no código executado pelo navegador.
+- Não exponha credenciais de serviços externos em código distribuído ao usuário (por exemplo, HTML ou páginas web).
 
 ---
 

@@ -243,11 +243,11 @@ Legenda: **Pronto** (no motor, testado), **Parcial** (existe uma parte), **Pende
 
 ## 8. Lacunas técnicas no que já foi feito
 
-1. **`OkHttpUrlExpander` não existe.** É ele que segue o redirecionamento do `bit.ly` (HEAD, sem seguir automático, máximo de 10 saltos).
+1. **`OkHttpUrlExpander` não existe.** É ele que segue o redirecionamento do `bit.ly` (HEAD, sem seguir automático, máximo de 10 saltos). (CONCLUÍDO)
 2. **`HostInspector` real não existe:** DNS, certificado TLS (`Handshake.peerCertificates` do OkHttp) e idade do domínio via RDAP.
    **Consequência: hoje até `google.com` sai como Suspeito** ("verificação incompleta"), porque o motor se recusa a dizer Confiável sem confirmar.
-   Para a demonstração prevista no documento (domínios "Confiáveis"), isso é obrigatório.
-3. **Não há tempo-limite global (RNF02).** Falta um prazo total (ex.: 2 s) e um prazo por etapa. Ao estourar, o resultado deve sair como "verificação incompleta" em vez de ficar travado.
+   Para a demonstração prevista no documento (domínios "Confiáveis"), isso é obrigatório. (CONCLUÍDO)
+3. **Não há tempo-limite global (RNF02).** Falta um prazo total (ex.: 2 s) e um prazo por etapa. Ao estourar, o resultado deve sair como "verificação incompleta" em vez de ficar travado. (CONCLUÍDO)
 4. **Falta o `cacheValidoAte`** previsto no registro do Room. Hoje o cache do Safe Browsing fica só em memória e a data de validade não é exposta ao resultado.
 5. **Falta mapear `ScanResult` para a entidade Room** (`urlOriginal`, `urlFinal`, `status`, `motivos`, `fonte`, `dataAnalise`, `cacheValidoAte`).
 6. **Os textos dos motivos estão fixos no código.** Para o app, devem ir para `strings.xml`.
