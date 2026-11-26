@@ -365,6 +365,24 @@
                     android:textAllCaps="false"
                     android:textColor="#176661" />
                 <Button
+                    android:id="@+id/darkModeButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="Modo escuro: desativado"
+                    android:textAllCaps="false"
+                    android:textColor="#176661" />
+                <Button
+                    android:id="@+id/floatingAgentButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:backgroundTint="#FFFFFF"
+                    android:text="Agente flutuante: desativado"
+                    android:textAllCaps="false"
+                    android:textColor="#176661" />
+                <Button
                     android:id="@+id/helpPageButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
