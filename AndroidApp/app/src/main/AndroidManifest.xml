@@ -17,9 +17,6 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="specialUse" />
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Exibe o atalho flutuante do LinkScanner solicitado pelo usuário." />
         </service>
         <activity
