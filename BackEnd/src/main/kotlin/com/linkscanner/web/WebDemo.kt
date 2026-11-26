@@ -31,7 +31,8 @@ fun main() {
     // A demonstração é intencionalmente local. Não altere para 0.0.0.0 sem
     // implementar controles adicionais contra SSRF, abuso e acesso não autorizado.
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 0)
-    server.executor = Executors.newFixedThreadPool(4)
+    val requestExecutor = Executors.newFixedThreadPool(4)
+    server.executor = requestExecutor
     server.createContext("/") { exchange ->
         when (exchange.requestURI.path) {
             "/" -> handleHome(exchange, csrfToken)
@@ -41,6 +42,7 @@ fun main() {
     }
     Runtime.getRuntime().addShutdownHook(Thread {
         server.stop(1)
+        requestExecutor.shutdown()
     })
     server.start()
 
@@ -109,7 +111,7 @@ private fun handleAnalysis(exchange: HttpExchange, csrfToken: String, classifier
     try {
         val result = runBlocking { classifier.classify(url) }
         val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
-        respond(exchange, 200, resultPage(csrfToken, url, result, elapsedMs))
+        respond(exchange, 200, resultPage(url, result, elapsedMs))
     } catch (e: InvalidUrlException) {
         respond(exchange, 400, homePage(csrfToken, e.message ?: "O endereço informado é inválido.", url))
     } catch (_: Exception) {
@@ -163,7 +165,7 @@ private fun homePage(token: String, error: String? = null, value: String = ""): 
     },
 )
 
-private fun resultPage(token: String, submittedUrl: String, result: ScanResult, elapsedMs: Long): String {
+private fun resultPage(submittedUrl: String, result: ScanResult, elapsedMs: Long): String {
     val (label, cssClass, description) = when (result.status) {
         SecurityStatus.TRUSTED -> Triple("Confiável", "trusted", "As verificações disponíveis não identificaram sinais relevantes de ameaça.")
         SecurityStatus.SUSPICIOUS -> Triple("Suspeito", "suspicious", "Foram encontrados sinais de risco ou não foi possível concluir todas as verificações.")
