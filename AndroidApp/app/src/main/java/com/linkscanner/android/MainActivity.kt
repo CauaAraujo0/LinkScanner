@@ -92,7 +92,8 @@ class MainActivity : Activity() {
         }
         findViewById<Button>(R.id.helpPageButton).setOnClickListener { showHelp() }
         findViewById<Button>(R.id.darkModeButton).setOnClickListener {
-            preferences.edit().putBoolean("dark_mode", !preferences.getBoolean("dark_mode", false)).apply()
+            preferences.edit().putBoolean("dark_mode", !preferences.getBoolean("dark_mode", false))
+                .putString("last_page", "settings").apply()
             recreate()
         }
         findViewById<Button>(R.id.floatingAgentButton).setOnClickListener {
@@ -111,7 +112,8 @@ class MainActivity : Activity() {
         renderHistory()
         renderAlerts()
         renderSettingsPage()
-        showPage("scanner")
+        showPage(if (intent.getBooleanExtra("open_settings", false)) "settings"
+            else preferences.getString("last_page", "scanner") ?: "scanner")
         analyzeButton.setOnClickListener { analyze() }
         urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -242,38 +244,52 @@ class MainActivity : Activity() {
     }
 
     private fun applyAppTheme() {
-        val dark = getSharedPreferences("linkscanner_history", Context.MODE_PRIVATE).getBoolean("dark_mode", false)
+        val dark = getSharedPreferences("linkscanner_history", Context.MODE_PRIVATE)
+            .getBoolean("dark_mode", false)
+        val background = if (dark) Color.rgb(18, 28, 34) else Color.rgb(244, 248, 248)
+        val surface = if (dark) Color.rgb(35, 48, 56) else Color.WHITE
+        val primaryText = if (dark) Color.rgb(235, 242, 245) else Color.rgb(23, 52, 61)
+        val secondaryText = if (dark) Color.rgb(174, 191, 198) else Color.rgb(41, 70, 77)
         val root = findViewById<View>(android.R.id.content)
-        root.setBackgroundColor(if (dark) Color.rgb(18, 28, 34) else Color.rgb(244, 248, 248))
+        root.setBackgroundColor(background)
+
         fun paint(view: View) {
-            if (dark) {
-                when (view.id) {
-                    R.id.resultPanel, R.id.historyText, R.id.alertText ->
-                        view.setBackgroundColor(Color.rgb(35, 48, 56))
-                }
-                if (view is TextView) {
-                    view.setTextColor(if (view.id == R.id.pageSubtitle) Color.rgb(166, 185, 192) else Color.rgb(229, 237, 240))
-                }
-                if (view is EditText) {
-                    view.setTextColor(Color.WHITE)
-                    view.setHintTextColor(Color.rgb(155, 172, 180))
-                    view.backgroundTintList = ColorStateList.valueOf(Color.rgb(91, 174, 168))
-                }
-                if (view is Button) {
-                    val primary = view.id == R.id.analyzeButton || view.id == R.id.navScannerButton
-                    view.backgroundTintList = ColorStateList.valueOf(
-                        if (primary) Color.rgb(8, 125, 120) else Color.rgb(48, 65, 74)
-                    )
-                    view.setTextColor(Color.WHITE)
-                }
+            when (view.id) {
+                R.id.resultPanel, R.id.historyText, R.id.alertText ->
+                    view.setBackgroundColor(surface)
+                R.id.menuPage, R.id.scannerPage, R.id.historyPage,
+                R.id.alertsPage, R.id.settingsPage -> view.setBackgroundColor(background)
             }
-            if (view is ViewGroup) for (i in 0 until view.childCount) paint(view.getChildAt(i))
+            if (view is EditText) {
+                view.setTextColor(primaryText)
+                view.setHintTextColor(if (dark) Color.rgb(155, 172, 180) else Color.rgb(113, 132, 135))
+                view.backgroundTintList = ColorStateList.valueOf(
+                    if (dark) Color.rgb(91, 174, 168) else Color.rgb(77, 170, 165)
+                )
+            } else if (view is Button) {
+                val primary = view.id == R.id.analyzeButton || view.id == R.id.navScannerButton
+                view.backgroundTintList = ColorStateList.valueOf(
+                    when {
+                        primary -> Color.rgb(8, 125, 120)
+                        dark -> Color.rgb(48, 65, 74)
+                        else -> Color.WHITE
+                    }
+                )
+                view.setTextColor(if (primary || dark) Color.WHITE else Color.rgb(23, 102, 97))
+            } else if (view is TextView) {
+                view.setTextColor(if (view.id == R.id.pageSubtitle) secondaryText
+                    else if (dark) primaryText else secondaryText)
+            }
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) paint(view.getChildAt(i))
+            }
         }
         paint(root)
     }
 
     private fun showPage(page: String) {
         currentPage = page
+        preferences.edit().putString("last_page", page).apply()
         val pages = mapOf(
             "menu" to R.id.menuPage,
             "scanner" to R.id.scannerPage,
