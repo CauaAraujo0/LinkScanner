@@ -1,8 +1,10 @@
 package com.linkscanner.domain
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -148,5 +150,85 @@ class UrlClassifierTest {
     @Test(expected = InvalidUrlException::class)
     fun invalidInputThrows() {
         classify("javascript:alert(1)")
+    }
+
+    // ---------------------------------------------------------- google.com e prazos (RNF02)
+
+    @Test fun googleComIsTrustedWhenEverythingChecksOut() {
+        val r = classify(
+            "https://google.com",
+            expander = FakeExpander(listOf("https://google.com/", "https://www.google.com/")),
+        )
+        assertEquals(SecurityStatus.TRUSTED, r.status)
+        assertEquals("https://www.google.com/", r.finalUrl)
+        assertEquals(1, r.verification.redirects)
+        assertTrue(r.reasons.isEmpty())
+    }
+
+    private class SlowThreats(private val delayMs: Long) : ThreatSource {
+        override suspend fun lookup(urls: List<String>): ThreatLookup {
+            delay(delayMs)
+            return ThreatLookup.Clean
+        }
+    }
+
+    private class SlowExpander(private val delayMs: Long) : UrlExpander {
+        override suspend fun expand(url: String): Expansion {
+            delay(delayMs)
+            return Expansion(listOf(url))
+        }
+    }
+
+    private class SlowInspector(private val delayMs: Long, private val signals: HostSignals) : HostInspector {
+        override suspend fun inspect(host: String, https: Boolean): HostSignals {
+            delay(delayMs)
+            return signals
+        }
+    }
+
+    private fun timed(block: () -> ScanResult): Pair<ScanResult, Long> {
+        val started = System.nanoTime()
+        val result = block()
+        return result to (System.nanoTime() - started) / 1_000_000
+    }
+
+    @Test fun slowReputationBecomesIncompleteVerificationWithinBudget() {
+        val (r, elapsedMs) = timed {
+            runBlocking {
+                UrlClassifier(
+                    FakeExpander(), FakeInspector(goodSignals), SlowThreats(5_000),
+                    clock = clock, timeouts = Timeouts(threatMs = 150),
+                ).classify("https://exemplo.com")
+            }
+        }
+        assertEquals(SecurityStatus.SUSPICIOUS, r.status)
+        assertTrue(r.reasons.any { it.code == "incomplete-verification" })
+        assertFalse(r.verification.threatDatabaseChecked)
+        assertTrue("demorou ${elapsedMs}ms", elapsedMs < 2_000)
+    }
+
+    @Test fun slowExpansionOfShortenerIsUnresolved() {
+        val (r, elapsedMs) = timed {
+            runBlocking {
+                UrlClassifier(
+                    SlowExpander(5_000), FakeInspector(goodSignals), FakeThreats(ThreatLookup.Clean),
+                    clock = clock, timeouts = Timeouts(expansionMs = 150),
+                ).classify("https://bit.ly/abc")
+            }
+        }
+        assertTrue(r.reasons.any { it.code == "shortener-unresolved" })
+        assertEquals(SecurityStatus.SUSPICIOUS, r.status)
+        assertTrue("demorou ${elapsedMs}ms", elapsedMs < 2_000)
+    }
+
+    @Test fun slowInspectionKeepsTheReputationResult() {
+        val r = runBlocking {
+            UrlClassifier(
+                FakeExpander(), SlowInspector(5_000, goodSignals), FakeThreats(ThreatLookup.Matched(setOf("MALWARE"))),
+                clock = clock, timeouts = Timeouts(signalsMs = 150),
+            ).classify("https://exemplo.com")
+        }
+        assertEquals(SecurityStatus.FRAUD, r.status)
+        assertNull(r.verification.tlsValid)
     }
 }

@@ -2,9 +2,11 @@ package com.linkscanner.domain
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.TimeoutException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -18,6 +20,10 @@ import kotlin.coroutines.cancellation.CancellationException
  *  - FRAUDE: algum motivo confirma fraude (ex.: Safe Browsing, homóglifos) ou pontuação >= 70.
  *  - SUSPEITO: pontuação >= 25, ou verificação incompleta.
  *  - CONFIÁVEL: pontuação < 25 **e** reputação consultada, HTTPS com certificado válido e DNS resolvido.
+ *
+ * Tempo (RNF02, meta de 2 s): a expansão roda primeiro e, em seguida, sinais de rede e reputação
+ * rodam juntos. Pior caso = [Timeouts.expansionMs] + max([Timeouts.signalsMs], [Timeouts.threatMs]).
+ * O que estourar o prazo vira "verificação incompleta" (status Suspeito), nunca trava a análise.
  */
 class UrlClassifier(
     private val expander: UrlExpander,
@@ -25,6 +31,7 @@ class UrlClassifier(
     private val threatSource: ThreatSource,
     private val staticAnalyzer: StaticLinkAnalyzer = StaticLinkAnalyzer(),
     private val clock: Clock = Clock.systemUTC(),
+    private val timeouts: Timeouts = Timeouts(),
 ) {
 
     /** @throws InvalidUrlException se a entrada não puder ser interpretada como URL HTTP/HTTPS. */
@@ -35,7 +42,11 @@ class UrlClassifier(
 
         // --- RF02: expansão de redirecionamentos
         val expansion = guarded<Expansion>({ Expansion(listOf(original.normalized), it) }) {
-            expander.expand(original.normalized)
+            withTimeoutOrNull(timeouts.expansionMs) { expander.expand(original.normalized) }
+                ?: Expansion(
+                    listOf(original.normalized),
+                    TimeoutException("A expansão passou de ${timeouts.expansionMs} ms."),
+                )
         }
         val chain = expansion.chain.ifEmpty { listOf(original.normalized) }
         val final = if (chain.last() == original.normalized) {
@@ -63,7 +74,7 @@ class UrlClassifier(
         if (hops >= EXCESSIVE_REDIRECTS) {
             reasons.add(
                 SecurityReason(
-                    "excessive-redirects", "O link passa por ${hops} redirecionamentos até chegar ao destino.",
+                    "excessive-redirects", "O link passa por $hops redirecionamentos até chegar ao destino.",
                     Severity.MEDIUM, 30,
                 ),
             )
@@ -81,10 +92,16 @@ class UrlClassifier(
         // --- Sinais de rede e reputação em paralelo
         val lookupUrls = (listOf(original.normalized) + chain).distinct().take(MAX_LOOKUP_URLS)
         val signalsJob = async {
-            guarded<HostSignals>({ HostSignals() }) { inspector.inspect(final.asciiHost, final.isHttps) }
+            guarded<HostSignals>({ HostSignals() }) {
+                withTimeoutOrNull(timeouts.signalsMs) { inspector.inspect(final.asciiHost, final.isHttps) }
+                    ?: HostSignals()
+            }
         }
         val threatJob = async {
-            guarded<ThreatLookup>({ ThreatLookup.Unavailable(it) }) { threatSource.lookup(lookupUrls) }
+            guarded<ThreatLookup>({ ThreatLookup.Unavailable(it) }) {
+                withTimeoutOrNull(timeouts.threatMs) { threatSource.lookup(lookupUrls) }
+                    ?: ThreatLookup.Unavailable(TimeoutException("A consulta de reputação passou de ${timeouts.threatMs} ms."))
+            }
         }
         val signals = signalsJob.await()
         val threat = threatJob.await()
@@ -179,14 +196,14 @@ class UrlClassifier(
                 when {
                     days < 7 -> reasons.add(
                         SecurityReason(
-                            "recent-domain", "O domínio foi registrado há apenas ${days} dia(s).",
+                            "recent-domain", "O domínio foi registrado há apenas $days dia(s).",
                             Severity.HIGH, 45,
                         ),
                     )
 
                     days < 30 -> reasons.add(
                         SecurityReason(
-                            "recent-domain", "O domínio foi registrado há ${days} dias (menos de 30).",
+                            "recent-domain", "O domínio foi registrado há $days dias (menos de 30).",
                             Severity.MEDIUM, 35,
                         ),
                     )
@@ -200,7 +217,7 @@ class UrlClassifier(
         val what = if (labels.isEmpty()) "ameaça conhecida" else labels.joinToString(" e ")
         return SecurityReason(
             "safe-browsing-match",
-            "O Google Safe Browsing marcou este endereço como perigoso: ${what}.",
+            "O Google Safe Browsing marcou este endereço como perigoso: $what.",
             Severity.CRITICAL, 100, confirmsFraud = true,
         )
     }
@@ -244,3 +261,10 @@ class UrlClassifier(
         )
     }
 }
+
+/** Prazos de cada etapa em milissegundos. Pior caso padrão: 900 + 1000 = 1,9 s (RNF02). */
+data class Timeouts(
+    val expansionMs: Long = 900,
+    val signalsMs: Long = 1000,
+    val threatMs: Long = 1000,
+)
