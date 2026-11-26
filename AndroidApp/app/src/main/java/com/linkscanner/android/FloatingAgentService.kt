@@ -29,6 +29,7 @@ class FloatingAgentService : Service() {
     private var startX = 0
     private var startY = 0
     private var dragging = false
+    private var bubbleOnRightCache = true
 
     override fun onCreate() {
         super.onCreate()
@@ -106,7 +107,14 @@ class FloatingAgentService : Service() {
             elevation = dp(7).toFloat()
             contentDescription = "Atalhos do LinkScanner"
         }
-        val bubbleOnRight = (params?.x ?: (screenWidth - dp(76))) > screenWidth / 2
+        val oldParams = params
+        val collapsedWidth = bubbleSize + dp(8)
+        val menuWidth = dp(136) + dp(16)
+        val wasExpanded = oldParams != null && oldParams.width > collapsedWidth
+        val previousBubbleX = if (wasExpanded && bubbleOnRightCache) oldParams!!.x + menuWidth
+            else oldParams?.x ?: (screenWidth - collapsedWidth)
+        val bubbleOnRight = previousBubbleX > screenWidth / 2
+        bubbleOnRightCache = bubbleOnRight
         if (expanded && bubbleOnRight) {
             root.addView(actions)
             root.addView(mainBubble, LinearLayout.LayoutParams(bubbleSize, bubbleSize))
@@ -133,7 +141,7 @@ class FloatingAgentService : Service() {
                         p.x = (startX + dx).coerceIn(0, (screenWidth - bubbleSize).coerceAtLeast(0))
                         p.y = (startY + dy).coerceIn(dp(24),
                             (resources.displayMetrics.heightPixels - bubbleSize - dp(48)).coerceAtLeast(dp(24)))
-                        runCatching { windowManager.updateViewLayout(overlay, p) }
+                        overlay?.let { view -> runCatching { windowManager.updateViewLayout(view, p) } }
                     }
                     true
                 }
@@ -155,7 +163,9 @@ class FloatingAgentService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT
-            x = (old?.x ?: (screenWidth - width - dp(8))).coerceIn(0, (screenWidth - width).coerceAtLeast(0))
+            x = (if (expanded && bubbleOnRight) previousBubbleX - menuWidth
+                else if (!expanded && wasExpanded && bubbleOnRight) previousBubbleX
+                else previousBubbleX).coerceIn(0, (screenWidth - width).coerceAtLeast(0))
             y = (old?.y ?: resources.displayMetrics.heightPixels / 2).coerceIn(dp(24),
                 (resources.displayMetrics.heightPixels - height - dp(48)).coerceAtLeast(dp(24)))
         }
