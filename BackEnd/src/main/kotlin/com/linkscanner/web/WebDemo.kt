@@ -293,7 +293,7 @@ private fun escapeHtml(value: String): String = buildString(value.length) {
                 '<' -> "&lt;"
                 '>' -> "&gt;"
                 '"' -> "&quot;"
-                '\\'' -> "&#39;"
+                39.toChar() -> "&#39;"
                 else -> char.toString()
             },
         )
