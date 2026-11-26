@@ -295,8 +295,9 @@ private object UrlAnalyzer {
             } else tls = "Não utiliza HTTPS"
             val domainAge = lookupDomainAge(finalHost)
             age = domainAge.second
-            if (domainAge.first != null && domainAge.first < 30) add(35, "O domínio foi registrado há menos de 30 dias.")
-            if (domainAge.first != null && domainAge.first < 7) add(10, "O domínio foi registrado há menos de 7 dias.")
+            val registeredAge = domainAge.first
+            if (registeredAge != null && registeredAge < 30) add(35, "O domínio foi registrado há menos de 30 dias.")
+            if (registeredAge != null && registeredAge < 7) add(10, "O domínio foi registrado há menos de 7 dias.")
         } else reasons += "As verificações de rede foram desativadas nas configurações."
         if (reasons.isEmpty()) reasons += "Nenhum indicador local de risco foi encontrado."
         reasons += "A reputação Google Safe Browsing não foi consultada nesta versão."
