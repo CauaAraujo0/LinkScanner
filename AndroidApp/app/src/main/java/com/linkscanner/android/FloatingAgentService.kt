@@ -71,6 +71,13 @@ class FloatingAgentService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        root.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_OUTSIDE && expanded) {
+                expanded = false
+                showBubble()
+                true
+            } else false
+        }
         val appAction = ImageView(this).apply {
             setImageDrawable(packageManager.getApplicationIcon(packageName))
             scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -159,7 +166,9 @@ class FloatingAgentService : Service() {
             width, height,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT
@@ -183,13 +192,17 @@ class FloatingAgentService : Service() {
     private fun openApp(settings: Boolean) {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         if (launch != null) {
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            if (settings) launch.putExtra("open_settings", true)
+            launch.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
+            launch.putExtra("open_settings", settings)
             startActivity(launch)
         }
+        // Recolhe os atalhos, mas mantém o serviço e a bolinha principal ativos.
         expanded = false
-        overlay?.let { runCatching { windowManager.removeView(it) } }
-        overlay = null
+        showBubble()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
