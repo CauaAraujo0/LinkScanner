@@ -45,6 +45,7 @@ class FloatingAgentService : Service() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun showBubble() {
         overlay?.let { runCatching { windowManager.removeView(it) } }
         val root = LinearLayout(this).apply {
@@ -89,7 +90,7 @@ class FloatingAgentService : Service() {
             if (expanded) 214 else 74,
             WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            else WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
