@@ -2,13 +2,13 @@
 
 O **LinkScanner** é um projeto de segurança voltado à análise de URLs. Seu objetivo é identificar características associadas a links maliciosos, tentativas de phishing e imitações de domínios legítimos, apresentando uma classificação acompanhada dos motivos que levaram ao resultado.
 
-O projeto é dividido em três partes:
+O projeto está organizado em três partes:
 
-- **Motor de análise (`BackEnd/`):** Kotlin/JVM, responsável pelo processamento e classificação das URLs. Já existe e possui testes automatizados.
-- **Aplicativo Android (Kotlin):** parte principal do projeto, conforme o levantamento de requisitos. Ainda será criado e reaproveitará o motor.
-- **Demonstração web (Kotlin):** versão simples, apenas para apresentação rápida. O grupo decidiu **não** usar Payload CMS nem arquivos JavaScript/TypeScript.
+- **Motor de análise (\`BackEnd/\`):** Kotlin/JVM, responsável pelo processamento e classificação das URLs.
+- **Aplicativo Android (\`AndroidApp/\`):** aplicativo nativo em Kotlin, aberto no Android Studio como projeto independente.
+- **Demonstração web:** interface HTML/CSS servida pelo backend Kotlin, sem JavaScript/TypeScript.
 
-> **Estado atual:** o motor de análise possui testes automatizados. A demonstração web em HTML/Kotlin foi implementada e precisa ser validada no Codespaces. O aplicativo Android ainda será criado.
+> **Estado atual:** a primeira estrutura do aplicativo Android foi adicionada. A versão 0.1.0 oferece análise heurística local e histórico. As verificações remotas de reputação, DNS, TLS e redirecionamentos ainda não estão integradas ao app.
 
 ---
 
@@ -16,58 +16,36 @@ O projeto é dividido em três partes:
 
 | Documento | Descrição |
 |---|---|
-| [Funcionamento do aplicativo](docs/FUNCIONAMENTO_DO_APP.md) | Apresenta o objetivo, o fluxo esperado de utilização, os critérios de classificação e os resultados da análise. |
-| [Backend](docs/BACKEND.md) | Documenta a arquitetura Kotlin, o processamento das URLs, as heurísticas, as integrações e os testes. |
-| [Demonstração web](docs/DEMONSTRACAO_WEB.md) | Instruções para executar a interface HTML local servida pelo backend Kotlin. |
-| [Documentação do projeto](docs/DOCUMENTACAO_DO_PROJETO.md) | Decisões do grupo, rastreabilidade com os requisitos, lacunas conhecidas e próximos passos. |
+| [Funcionamento do aplicativo](docs/FUNCIONAMENTO_DO_APP.md) | Objetivo, fluxo esperado, critérios de classificação e resultados. |
+| [Android – instalação e limitações](AndroidApp/README.md) | Como abrir o projeto no Android Studio e o que a versão inicial já faz. |
+| [Backend](docs/BACKEND.md) | Arquitetura Kotlin, processamento das URLs, heurísticas, integrações e testes. |
+| [Demonstração web](docs/DEMONSTRACAO_WEB.md) | Instruções para executar a interface HTML local. |
+| [Documentação do projeto](docs/DOCUMENTACAO_DO_PROJETO.md) | Decisões, requisitos, lacunas e próximos passos. |
 
-## Tecnologias utilizadas
+## Tecnologias
 
-**Motor de análise**
-- Kotlin/JVM
-- Gradle
-- Kotlin Coroutines
-- Retrofit e OkHttp
-- Google Safe Browsing API v5
-- JDK HttpServer (servidor local da demonstração web)
-- HTML/CSS (interface sem JavaScript/TypeScript)
-- JUnit
+**Motor:** Kotlin/JVM, Gradle, Coroutines, Retrofit, OkHttp e JUnit.
 
-**Aplicativo Android (planejado)**
-- Kotlin, Android Studio, Activity, Fragment e ViewModel
-- Room (SQLite), WorkManager e notificações do Android
+**Android:** Kotlin, Android Gradle Plugin, Activity e layouts XML.
 
-Consulte as documentações específicas para conhecer os requisitos e procedimentos de execução de cada parte.
+**Demonstração web:** Kotlin, JDK HttpServer, HTML e CSS.
 
-## Estrutura do repositório
+## Estrutura
 
-```text
+\`\`\`text
 LinkScanner/
-├── README.md
-├── docs/
-│   ├── FUNCIONAMENTO_DO_APP.md
-│   ├── BACKEND.md
-│   ├── DEMONSTRACAO_WEB.md
-│   └── DOCUMENTACAO_DO_PROJETO.md
-├── design/
-│   ├── PALETA.md
-│   ├── telas/               capturas do protótipo (referência visual)
-│   └── linkkiller/          imagens do mascote
-└── BackEnd/
-    └── Motor de análise Kotlin/JVM
-```
-
-A organização interna de cada módulo está descrita em sua respectiva documentação.
-
-## Status do projeto
-
-O LinkScanner encontra-se em desenvolvimento. O motor de análise possui testes automatizados; a demonstração web foi adicionada e aguarda validação de execução no Codespaces. O aplicativo Android permanece pendente. O protótipo visual feito no Figma Make serve apenas como referência de design (pasta `design/`).
+├── AndroidApp/       # Projeto Android Studio independente
+├── BackEnd/          # Motor Kotlin/JVM e demonstração web
+├── design/           # Referências visuais e paleta
+├── docs/             # Documentação do projeto
+└── README.md
+\`\`\`
 
 ## Segurança
 
 - Não versione chaves de API, tokens, senhas ou outras credenciais.
-- Utilize variáveis de ambiente ou arquivos locais ignorados pelo Git para armazenar informações sensíveis.
-- Não exponha credenciais de serviços externos em código distribuído ao usuário (por exemplo, HTML ou páginas web).
+- A versão Android inicial não inclui chave do Google Safe Browsing.
+- Um resultado sem indicadores locais **não significa que o endereço é seguro**. Até a integração das verificações remotas, o aplicativo informa que a análise está incompleta.
 
 ---
 
