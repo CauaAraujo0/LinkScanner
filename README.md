@@ -17,7 +17,8 @@ O projeto é dividido em três partes:
 | Documento | Descrição |
 |---|---|
 | [Funcionamento do aplicativo](docs/FUNCIONAMENTO_DO_APP.md) | Apresenta o objetivo, o fluxo esperado de utilização, os critérios de classificação e os resultados da análise. |
-| [Backend](docs/BACKEND.md) | Documenta a arquitetura Kotlin, o processamento das URLs, as heurísticas, as integrações e os testes. |\n| [Demonstração web](docs/DEMONSTRACAO_WEB.md) | Instruções para executar a interface HTML local servida pelo backend Kotlin. |
+| [Backend](docs/BACKEND.md) | Documenta a arquitetura Kotlin, o processamento das URLs, as heurísticas, as integrações e os testes. |
+| [Demonstração web](docs/DEMONSTRACAO_WEB.md) | Instruções para executar a interface HTML local servida pelo backend Kotlin. |
 | [Documentação do projeto](docs/DOCUMENTACAO_DO_PROJETO.md) | Decisões do grupo, rastreabilidade com os requisitos, lacunas conhecidas e próximos passos. |
 
 ## Tecnologias utilizadas
@@ -28,6 +29,8 @@ O projeto é dividido em três partes:
 - Kotlin Coroutines
 - Retrofit e OkHttp
 - Google Safe Browsing API v5
+- JDK HttpServer (servidor local da demonstração web)
+- HTML/CSS (interface sem JavaScript/TypeScript)
 - JUnit
 
 **Aplicativo Android (planejado)**
@@ -44,6 +47,7 @@ LinkScanner/
 ├── docs/
 │   ├── FUNCIONAMENTO_DO_APP.md
 │   ├── BACKEND.md
+│   ├── DEMONSTRACAO_WEB.md
 │   └── DOCUMENTACAO_DO_PROJETO.md
 ├── design/
 │   ├── PALETA.md
