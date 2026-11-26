@@ -72,12 +72,12 @@ Esses sinais são indicadores para análise, não uma prova isolada de que todo 
 - Um resultado **Suspeito** também pode ocorrer quando não foi possível concluir verificações importantes.
 - Um resultado **Fraude** pode ser determinado por uma ameaça identificada na base de reputação, por sinais que confirmam fraude ou pela pontuação atingir o limite definido.
 - As verificações dependentes de rede podem falhar por indisponibilidade do serviço, conexão ou configuração.
-- A chave do Google Safe Browsing não deve ser exposta no frontend nem versionada no repositório.
+- A chave do Google Safe Browsing não deve ser exposta em páginas web, no código distribuído ao usuário nem versionada no repositório.
 
 ## 7. Relação com a implementação
 
-Este documento descreve o comportamento esperado do produto e as regras presentes no motor Kotlin. A interface web ainda não está integrada ao backend Kotlin. Portanto, o fluxo completo descrito aqui representa o objetivo funcional do aplicativo, não uma afirmação de que todas as etapas já estejam disponíveis pela interface.
+Este documento descreve o comportamento esperado do produto e as regras presentes no motor Kotlin. O aplicativo Android ainda não foi criado e a demonstração web ainda não consome o motor. Portanto, o fluxo completo descrito aqui representa o objetivo funcional do aplicativo, não uma afirmação de que todas as etapas já estejam disponíveis em uma interface.
 
 Consulte também:
-- [Frontend](FRONTEND.md)
+- [Documentação do projeto](DOCUMENTACAO_DO_PROJETO.md)
 - [Backend](BACKEND.md)

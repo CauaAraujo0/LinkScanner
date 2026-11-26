@@ -11,16 +11,27 @@ O ponto central do processamento é a classe `UrlClassifier`, que coordena a int
 ## 2. Tecnologias
 
 - **Kotlin/JVM:** linguagem e ambiente de execução do motor.
-- **Gradle:** build e gerenciamento das tarefas.
+- **Gradle:** build e gerenciamento das tarefas (Gradle 8.11.1 fixado pelo Wrapper).
+- **Kotlin Coroutines:** execução paralela das verificações e tempos-limite.
 - **Retrofit:** comunicação HTTP com o serviço de reputação.
+- **OkHttp:** expansão de redirecionamentos, consulta RDAP e base do Retrofit.
 - **Google Safe Browsing v5:** consulta a endereços associados a ameaças conhecidas.
 - **JUnit:** testes automatizados.
 
 A configuração e as versões exatas estão no arquivo `build.gradle.kts`.
 
+**Requisito de ambiente:** Java 17 a 23 (recomendado: 21). O Gradle 8.11.1 não funciona com Java 24 ou superior. Os Codespaces atuais vêm com Java 25; nesse caso, instale e ative o Java 21 com o SDKMAN:
+
+```bash
+sdk list java | grep -E ' 21\.'      # procure o identificador exato, por exemplo 21.0.9-tem
+sdk install java <identificador>
+sdk use java <identificador>
+java -version                        # deve mostrar 21
+```
+
 ## 3. Organização em camadas
 
-O código é organizado principalmente em dois grupos:
+O código é organizado principalmente em três grupos:
 
 ### `domain`
 
@@ -45,7 +56,25 @@ Contém a comunicação com serviços externos.
 | `SafeBrowsingApi` | Define a comunicação com a API do Google Safe Browsing. |
 | `SafeBrowsingThreatSource` | Implementa a consulta de reputação e interpreta as respostas. |
 
-As implementações concretas de expansão de redirecionamentos e inspeção de host devem respeitar os contratos definidos em `Ports`.
+### `data/net`
+
+Contém as implementações concretas das verificações de rede, que respeitam os contratos definidos em `Ports`.
+
+| Componente | Responsabilidade |
+|---|---|
+| `HttpTransport` / `OkHttpHttpTransport` | Camada de acesso HTTP (via OkHttp), isolada para facilitar os testes. |
+| `RedirectExpander` | Segue encurtadores e redirecionamentos para encontrar o destino final (RF02). |
+| `DefaultHostInspector` | Reúne os sinais do host: resolução DNS, validade do certificado TLS e idade do domínio. |
+| `HostChecks` | Resolução de DNS e sonda TLS usando recursos do JDK. |
+| `RdapClient` | Consulta a data de registro do domínio via RDAP. |
+
+### `data`
+
+`LinkscannerFactory` monta o `UrlClassifier` completo com as implementações reais (OkHttp, DNS e TLS do JDK, RDAP e Safe Browsing via Retrofit).
+
+### Tempos-limite (RNF02)
+
+A classe `Timeouts` define os prazos de cada etapa: 900 ms para a expansão e 1000 ms para os sinais de rede e para a reputação (que rodam juntos). O pior caso padrão é de 1,9 s. O que estourar o prazo vira "verificação incompleta" e resulta em `SUSPICIOUS`; a análise nunca fica travada.
 
 ## 4. Fluxo de análise
 
@@ -91,9 +120,9 @@ A pontuação final é limitada a 100. Uma falha na consulta de reputação ou a
 
 A integração utiliza o Google Safe Browsing v5 para consultar se os endereços correspondem a ameaças conhecidas.
 
-A implementação recebe uma chave de API por meio de configuração e interpreta os tipos de ameaça retornados pelo serviço. A consulta depende de conectividade e de uma chave válida.
+A implementação recebe uma chave de API por meio de configuração e interpreta os tipos de ameaça retornados pelo serviço. A consulta depende de conectividade e de uma chave válida. Na linha de comando, a chave é lida da variável de ambiente `SAFE_BROWSING_API_KEY`.
 
-**Segurança:** nunca grave a chave de API diretamente no código, em arquivos versionados ou no frontend. Utilize um mecanismo local ou seguro apropriado ao ambiente.
+**Segurança:** nunca grave a chave de API diretamente no código, em arquivos versionados, em páginas web ou em código distribuído ao usuário. Utilize um mecanismo local ou seguro apropriado ao ambiente.
 
 ## 8. Modelos de resultado
 
@@ -108,13 +137,13 @@ O modelo `ScanResult` reúne informações como:
 - `redirectChain`: sequência de redirecionamentos.
 - `verification`: informações sobre as verificações realizadas.
 
-Esses dados formam a base para a futura comunicação com o frontend.
+Esses dados formam a base para a futura comunicação com o aplicativo Android e com a demonstração web.
 
 ## 9. Testes
 
 Os testes automatizados verificam as regras do motor e o comportamento das integrações usando implementações simuladas (*fakes*). Assim, os cenários podem ser validados sem depender de chamadas reais a serviços externos.
 
-Na pasta do backend, onde estão `gradlew` e `build.gradle.kts`, execute:
+Os testes não acessam a internet: a rede é simulada, e os testes de TLS usam um servidor HTTPS local do próprio JDK. Na pasta do backend, onde estão `gradlew` e `build.gradle.kts`, execute:
 
 ```bash
 ./gradlew cleanTest test
@@ -124,21 +153,28 @@ Consulte os resultados da execução para confirmar a quantidade de testes aprov
 
 ## 10. Execução manual
 
-O projeto também possui uma CLI para experimentar as heurísticas offline:
+O projeto possui uma CLI com dois modos. O modo `--offline` aplica só as heurísticas estáticas, sem internet:
 
 ```bash
-./gradlew run --args="https://paypa1.com https://www.nubank.com.br http://192.168.0.1/login"
+./gradlew run --args="--offline https://paypa1.com https://www.nubank.com.br http://192.168.0.1/login"
 ```
 
-A CLI apresenta os sinais estáticos encontrados. Ela não substitui o fluxo completo do `UrlClassifier`, pois não executa por si só as verificações de DNS, TLS, redirecionamentos e Safe Browsing.
+Sem `--offline`, a CLI executa a análise completa (redirecionamentos, DNS, TLS, RDAP e Safe Browsing) e usa a internet. Defina a chave apenas no seu terminal, sem gravá-la em arquivos versionados:
+
+```bash
+export SAFE_BROWSING_API_KEY="sua-chave"
+./gradlew run --args="https://google.com https://bit.ly/exemplo"
+```
+
+Sem a chave, nenhum link é classificado como `TRUSTED`, porque a reputação não foi consultada.
 
 ## 11. Limitações e integração
 
-- A execução completa depende de implementações concretas dos contratos de expansão de URL e inspeção de host.
 - A consulta ao Safe Browsing depende de conectividade e de uma chave válida.
-- Falhas de rede ou serviços indisponíveis podem resultar em verificações incompletas e classificação `SUSPICIOUS`.
-- O frontend web ainda não está integrado ao motor Kotlin.
+- Falhas de rede, tempos-limite ou serviços indisponíveis resultam em verificações incompletas e classificação `SUSPICIOUS`.
+- O aplicativo Android e a demonstração web ainda não consomem o motor.
+- A lista de marcas do `BrandCatalog` é um ponto de partida e deve ser revisada pelo grupo para evitar falsos positivos.
 
 Consulte também:
 - [Funcionamento esperado do aplicativo](FUNCIONAMENTO_DO_APP.md)
-- [Frontend](FRONTEND.md)
+- [Documentação do projeto](DOCUMENTACAO_DO_PROJETO.md)
