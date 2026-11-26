@@ -6,6 +6,7 @@ import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
+import retrofit2.HttpException
 
 /**
  * @param apiKey fornecedor da chave. Não escreva a chave no código: use BuildConfig
@@ -49,6 +50,9 @@ class SafeBrowsingThreatSource(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // Não registre a URL da requisição: a chave da API é enviada como query parameter.
+            val detail = if (e is HttpException) "HTTP ${e.code()}" else e::class.simpleName ?: "erro desconhecido"
+            System.err.println("[SafeBrowsing] Falha na consulta: $detail")
             ThreatLookup.Unavailable(e)
         }
     }
