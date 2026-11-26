@@ -27,3 +27,11 @@ tasks.test {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
+
+
+tasks.register<JavaExec>("runWeb") {
+    group = "application"
+    description = "Executa a demonstração web local do LinkScanner."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.linkscanner.web.WebDemoKt")
+}
