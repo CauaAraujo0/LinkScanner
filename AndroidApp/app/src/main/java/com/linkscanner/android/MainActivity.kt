@@ -8,6 +8,11 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.content.res.ColorStateList
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -46,6 +51,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        applyAppTheme()
         urlInput = findViewById(R.id.urlInput)
         analyzeButton = findViewById(R.id.analyzeButton)
         resultPanel = findViewById(R.id.resultPanel)
@@ -85,6 +91,23 @@ class MainActivity : Activity() {
             }
         }
         findViewById<Button>(R.id.helpPageButton).setOnClickListener { showHelp() }
+        findViewById<Button>(R.id.darkModeButton).setOnClickListener {
+            preferences.edit().putBoolean("dark_mode", !preferences.getBoolean("dark_mode", false)).apply()
+            recreate()
+        }
+        findViewById<Button>(R.id.floatingAgentButton).setOnClickListener {
+            if (preferences.getBoolean("floating_agent", false)) {
+                stopService(Intent(this, FloatingAgentService::class.java))
+                preferences.edit().putBoolean("floating_agent", false).apply()
+                renderSettingsPage()
+            } else if (Settings.canDrawOverlays(this)) {
+                startFloatingAgent()
+            } else {
+                val permissionIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                startActivity(permissionIntent)
+                Toast.makeText(this, "Ative a opção Permitir sobreposição sobre outros apps e volte ao LinkScanner.", Toast.LENGTH_LONG).show()
+            }
+        }
         renderHistory()
         renderAlerts()
         renderSettingsPage()
@@ -191,6 +214,62 @@ class MainActivity : Activity() {
             "LinKiller: " + if (agent) "ativado" else "desativado"
         findViewById<Button>(R.id.notificationsToggleButton).text =
             "Notificações: " + if (notifications) "ativadas" else "desativadas"
+        findViewById<Button>(R.id.darkModeButton).text =
+            "Modo escuro: " + if (preferences.getBoolean("dark_mode", false)) "ativado" else "desativado"
+        val floating = preferences.getBoolean("floating_agent", false) && Settings.canDrawOverlays(this)
+        findViewById<Button>(R.id.floatingAgentButton).text =
+            "Agente flutuante: " + if (floating) "ativado" else "desativado"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::pageSubtitle.isInitialized) {
+            if (preferences.getBoolean("floating_agent", false) && Settings.canDrawOverlays(this)) {
+                startFloatingAgent()
+            }
+            renderSettingsPage()
+        }
+    }
+
+    private fun startFloatingAgent() {
+        if (!Settings.canDrawOverlays(this)) return
+        preferences.edit().putBoolean("floating_agent", true).apply()
+        val serviceIntent = Intent(this, FloatingAgentService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+        else startService(serviceIntent)
+        renderSettingsPage()
+        Toast.makeText(this, "Agente flutuante ativado. Ele pode ser usado sobre outros aplicativos.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun applyAppTheme() {
+        val dark = getSharedPreferences("linkscanner_history", Context.MODE_PRIVATE).getBoolean("dark_mode", false)
+        val root = findViewById<View>(android.R.id.content)
+        root.setBackgroundColor(if (dark) Color.rgb(18, 28, 34) else Color.rgb(244, 248, 248))
+        fun paint(view: View) {
+            if (dark) {
+                when (view.id) {
+                    R.id.resultPanel, R.id.historyText, R.id.alertText ->
+                        view.setBackgroundColor(Color.rgb(35, 48, 56))
+                }
+                if (view is TextView) {
+                    view.setTextColor(if (view.id == R.id.pageSubtitle) Color.rgb(166, 185, 192) else Color.rgb(229, 237, 240))
+                }
+                if (view is EditText) {
+                    view.setTextColor(Color.WHITE)
+                    view.setHintTextColor(Color.rgb(155, 172, 180))
+                    view.backgroundTintList = ColorStateList.valueOf(Color.rgb(91, 174, 168))
+                }
+                if (view is Button) {
+                    val primary = view.id == R.id.analyzeButton || view.id == R.id.navScannerButton
+                    view.backgroundTintList = ColorStateList.valueOf(
+                        if (primary) Color.rgb(8, 125, 120) else Color.rgb(48, 65, 74)
+                    )
+                    view.setTextColor(Color.WHITE)
+                }
+            }
+            if (view is ViewGroup) for (i in 0 until view.childCount) paint(view.getChildAt(i))
+        }
+        paint(root)
     }
 
     private fun showPage(page: String) {
