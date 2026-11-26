@@ -251,43 +251,61 @@ class MainActivity : Activity() {
             .getBoolean("dark_mode", false)
         val background = if (dark) Color.rgb(18, 28, 34) else Color.rgb(244, 248, 248)
         val surface = if (dark) Color.rgb(35, 48, 56) else Color.WHITE
+        val raisedSurface = if (dark) Color.rgb(43, 58, 67) else Color.rgb(230, 243, 242)
         val primaryText = if (dark) Color.rgb(235, 242, 245) else Color.rgb(23, 52, 61)
         val secondaryText = if (dark) Color.rgb(174, 191, 198) else Color.rgb(41, 70, 77)
         val root = findViewById<View>(android.R.id.content)
         root.setBackgroundColor(background)
 
         fun paint(view: View) {
+            // Pinta todos os contêineres para não deixar áreas brancas herdadas do XML.
+            if (view is ViewGroup) view.setBackgroundColor(background)
             when (view.id) {
                 R.id.resultPanel, R.id.historyText, R.id.alertText ->
                     view.setBackgroundColor(surface)
-                R.id.menuPage, R.id.scannerPage, R.id.historyPage,
-                R.id.alertsPage, R.id.settingsPage -> view.setBackgroundColor(background)
+                R.id.pageSubtitle, R.id.menuButton ->
+                    view.setBackgroundColor(raisedSurface)
             }
+
             if (view is EditText) {
                 view.setTextColor(primaryText)
                 view.setHintTextColor(if (dark) Color.rgb(155, 172, 180) else Color.rgb(113, 132, 135))
+                view.setBackgroundColor(surface)
                 view.backgroundTintList = ColorStateList.valueOf(
                     if (dark) Color.rgb(91, 174, 168) else Color.rgb(77, 170, 165)
                 )
             } else if (view is Button) {
                 val primary = view.id == R.id.analyzeButton || view.id == R.id.navScannerButton
+                val headerButton = view.id == R.id.menuButton
                 view.backgroundTintList = ColorStateList.valueOf(
                     when {
                         primary -> Color.rgb(8, 125, 120)
+                        headerButton -> raisedSurface
                         dark -> Color.rgb(48, 65, 74)
                         else -> Color.WHITE
                     }
                 )
-                view.setTextColor(if (primary || dark) Color.WHITE else Color.rgb(23, 102, 97))
+                view.setTextColor(if (primary) Color.WHITE
+                    else if (dark) primaryText else Color.rgb(23, 102, 97))
             } else if (view is TextView) {
                 view.setTextColor(if (view.id == R.id.pageSubtitle) secondaryText
                     else if (dark) primaryText else secondaryText)
+                // Cartões informativos e avisos também acompanham o tema.
+                if (view.background != null && view.id != R.id.statusText) {
+                    when (view.id) {
+                        R.id.historyText, R.id.alertText -> view.setBackgroundColor(surface)
+                    }
+                }
             }
+
             if (view is ViewGroup) {
                 for (i in 0 until view.childCount) paint(view.getChildAt(i))
             }
         }
         paint(root)
+        // O cabeçalho é uma superfície própria, não deve ficar com a cor do fundo geral.
+        val header = root.findViewById<View>(R.id.pageSubtitle)?.parent as? View
+        header?.setBackgroundColor(surface)
     }
 
     private fun showPage(page: String) {
