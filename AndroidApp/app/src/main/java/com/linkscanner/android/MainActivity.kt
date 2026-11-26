@@ -292,9 +292,7 @@ class MainActivity : Activity() {
                     else if (dark) primaryText else secondaryText)
                 // Cartões informativos e avisos também acompanham o tema.
                 if (view.background != null && view.id != R.id.statusText) {
-                    when (view.id) {
-                        R.id.historyText, R.id.alertText -> view.setBackgroundColor(surface)
-                    }
+                    view.setBackgroundColor(surface)
                 }
             }
 
@@ -304,8 +302,10 @@ class MainActivity : Activity() {
         }
         paint(root)
         // O cabeçalho é uma superfície própria, não deve ficar com a cor do fundo geral.
-        val header = root.findViewById<View>(R.id.pageSubtitle)?.parent as? View
+        val titleColumn = root.findViewById<View>(R.id.pageSubtitle)?.parent as? View
+        val header = titleColumn?.parent as? View
         header?.setBackgroundColor(surface)
+        titleColumn?.setBackgroundColor(surface)
     }
 
     private fun showPage(page: String) {
