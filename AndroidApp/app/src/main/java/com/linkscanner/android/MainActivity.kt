@@ -76,7 +76,7 @@ class MainActivity : Activity() {
     }
 
     private fun handleSharedText(source: Intent?) {
-        if (source?.action != Intent.ACTION_SEND) return
+        if (source?.action != Intent.ACTION_SEND || !preferences.getBoolean("agent", true)) return
         val shared = source.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
         if (shared.isBlank()) return
         val extracted = UrlTextExtractor.extract(shared).firstOrNull()
@@ -99,7 +99,7 @@ class MainActivity : Activity() {
         analyzeButton.isEnabled = false
         analyzeButton.text = "Analisando..."
         executor.execute {
-            val result = runCatching { UrlAnalyzer.analyze(candidate) }
+            val result = runCatching { UrlAnalyzer.analyze(candidate, preferences.getBoolean("protection", true)) }
             runOnUiThread {
                 analyzeButton.isEnabled = true
                 analyzeButton.text = "Analisar link"
@@ -308,14 +308,19 @@ private object UrlAnalyzer {
         return Scan(finalHost, parsed.toString(), finalUri.toString(), score, status, category, risk, reasons, redirectCount, dns, tls, age.second)
     }
 
-    private fun parse(value: String): URI? = try {
-        val uri = URI(value)
-        if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https")) return null
-        val rawHost = uri.host ?: return null
-        val asciiHost = IDN.toASCII(rawHost).lowercase(Locale.ROOT)
-        if (asciiHost.isBlank() || asciiHost.contains("..")) return null
-        URI(uri.scheme.lowercase(Locale.ROOT), uri.rawUserInfo, asciiHost, uri.port, uri.rawPath, uri.rawQuery, uri.rawFragment)
-    } catch (_: Exception) { null }
+    private fun parse(value: String): URI? {
+        return try {
+            val uri = URI(value)
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            val rawHost = uri.host
+            if (scheme !in setOf("http", "https") || rawHost.isNullOrBlank()) null
+            else {
+                val asciiHost = IDN.toASCII(rawHost).lowercase(Locale.ROOT)
+                if (asciiHost.isBlank() || asciiHost.contains("..")) null
+                else URI(scheme, uri.rawUserInfo, asciiHost, uri.port, uri.rawPath, uri.rawQuery, uri.rawFragment)
+            }
+        } catch (_: Exception) { null }
+    }
 
     private fun sameSite(a: String, b: String): Boolean = a == b || a.endsWith(".$b") || b.endsWith(".$a")
 
