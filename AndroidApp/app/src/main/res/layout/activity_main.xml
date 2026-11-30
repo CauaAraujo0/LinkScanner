@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:fitsSystemWindows="true"
     android:background="#F4F8F8">
 
     <LinearLayout
@@ -20,7 +21,7 @@
             android:layout_width="52dp"
             android:layout_height="52dp"
             android:layout_marginEnd="12dp"
-            android:src="@drawable/linkscanner_logo"
+            android:src="@drawable/linkscanner_mark"
             android:scaleType="matrix"
             android:contentDescription="Logo do LinkScanner"
             android:clipToOutline="true" />
