@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Matrix
 import android.content.res.ColorStateList
 import android.provider.Settings
 import android.view.View
@@ -54,8 +53,10 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         findViewById<ImageView>(R.id.logoImage).apply {
-            scaleType = ImageView.ScaleType.MATRIX
-            post { imageMatrix = Matrix().apply { setScale(1.07f, 1.07f, width / 2f, height / 2f) } }
+            setImageResource(R.drawable.linkscanner_mark)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = null
+            clipToOutline = false
         }
         applyAppTheme()
         urlInput = findViewById(R.id.urlInput)
@@ -442,7 +443,7 @@ class MainActivity : Activity() {
     }
 }
 
-private data class Scan(
+data class Scan(
     val host: String, val normalized: String, val finalUrl: String, val score: Int,
     val status: String, val category: String, val riskLevel: String, val reasons: List<String>,
     val redirects: Int, val dns: String, val tls: String, val domainAge: String
@@ -454,7 +455,7 @@ private object UrlTextExtractor {
         .map { it.value.trimEnd('.', ',', ';', ')', ']', '}') }.distinct().toList()
 }
 
-private object UrlAnalyzer {
+object UrlAnalyzer {
     private val shorteners = setOf("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "rb.gy")
     private val suspiciousWords = listOf("login", "verify", "secure", "account", "update", "password", "banking", "wallet")
     fun analyze(raw: String, networkChecks: Boolean = true): Scan {
