@@ -112,8 +112,11 @@ class MainActivity : Activity() {
         renderHistory()
         renderAlerts()
         renderSettingsPage()
-        showPage(if (intent.getBooleanExtra("open_settings", false)) "settings"
-            else preferences.getString("last_page", "scanner") ?: "scanner")
+        showPage(when {
+            intent.getBooleanExtra("force_home", false) -> "scanner"
+            intent.getBooleanExtra("open_settings", false) -> "settings"
+            else -> preferences.getString("last_page", "scanner") ?: "scanner"
+        })
         analyzeButton.setOnClickListener { analyze() }
         urlInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -122,15 +125,29 @@ class MainActivity : Activity() {
         }
         createNotificationChannel()
         handleSharedText(intent)
+        handleAgentScan(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra("open_settings", false) && ::pageSubtitle.isInitialized) {
-            showPage("settings")
+        if (::pageSubtitle.isInitialized) {
+            when {
+                intent.getBooleanExtra("force_home", false) -> showPage("scanner")
+                intent.getBooleanExtra("open_settings", false) -> showPage("settings")
+            }
         }
         handleSharedText(intent)
+        handleAgentScan(intent)
+    }
+
+    private fun handleAgentScan(source: Intent?) {
+        val link = source?.getStringExtra("scan_url")?.trim().orEmpty()
+        if (link.isBlank() || !::urlInput.isInitialized) return
+        showPage("scanner")
+        urlInput.setText(link)
+        urlInput.setSelection(urlInput.text.length)
+        analyze()
     }
 
     private fun handleSharedText(source: Intent?) {
