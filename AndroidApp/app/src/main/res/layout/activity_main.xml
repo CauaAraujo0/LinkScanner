@@ -15,6 +15,13 @@
         android:paddingTop="12dp"
         android:paddingBottom="12dp"
         android:background="#FFFFFF">
+        <ImageView
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginEnd="12dp"
+            android:src="@drawable/linkscanner_logo"
+            android:scaleType="fitCenter"
+            android:contentDescription="Logo do LinkScanner" />
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
