@@ -15,6 +15,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
+import android.widget.EditText
+import android.widget.Button
+import android.os.Handler
+import android.os.Looper
+import android.content.Context
+import android.text.InputType
+import java.util.concurrent.Executors
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
@@ -30,6 +37,8 @@ class FloatingAgentService : Service() {
     private var startY = 0
     private var dragging = false
     private var bubbleOnRightCache = true
+    private var scanPanel: View? = null
+    private val scanExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
@@ -79,9 +88,9 @@ class FloatingAgentService : Service() {
             } else false
         }
         val appAction = ImageView(this).apply {
-            setImageResource(R.drawable.linkscanner_logo)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = circle(Color.WHITE)
+            setImageResource(R.drawable.linkscanner_mark)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = null
             clipToOutline = true
             contentDescription = "Abrir tela inicial do LinkScanner"
             elevation = dp(5).toFloat()
@@ -114,9 +123,9 @@ class FloatingAgentService : Service() {
             })
         }
         val mainBubble = ImageView(this).apply {
-            setImageResource(R.drawable.linkscanner_logo)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = circle(Color.rgb(2, 17, 34))
+            setImageResource(R.drawable.linkscanner_mark)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = null
             clipToOutline = true
             alpha = if (expanded) 0.42f else 1f
             elevation = dp(7).toFloat()
@@ -194,11 +203,123 @@ class FloatingAgentService : Service() {
     private fun circle(color: Int) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(color)
-        setStroke(resources.displayMetrics.density.toInt().coerceAtLeast(1), Color.argb(35, 255, 255, 255))
     }
 
     private fun requestScan() {
-        openApp(false, requestScan = true)
+        if (scanPanel != null) {
+            runCatching { windowManager.removeView(scanPanel) }
+            scanPanel = null
+            return
+        }
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(248, 251, 251))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(205, 224, 224))
+            }
+            elevation = dp(12).toFloat()
+        }
+        val title = TextView(this).apply {
+            text = "Escanear link"
+            textSize = 20f
+            setTextColor(Color.rgb(23, 52, 61))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val subtitle = TextView(this).apply {
+            text = "Cole o endereço para verificar sem sair do aplicativo que está usando."
+            textSize = 13f
+            setTextColor(Color.rgb(75, 99, 105))
+            setPadding(0, dp(5), 0, dp(12))
+        }
+        val input = EditText(this).apply {
+            hint = "https://exemplo.com"
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            textSize = 15f
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(77, 170, 165))
+            }
+        }
+        val analyze = Button(this).apply {
+            text = "Analisar link"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(8, 125, 120))
+        }
+        val result = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.rgb(35, 60, 67))
+            setPadding(0, dp(10), 0, dp(4))
+            visibility = View.GONE
+        }
+        val close = TextView(this).apply {
+            text = "Fechar"
+            textSize = 14f
+            gravity = Gravity.END
+            setTextColor(Color.rgb(8, 125, 120))
+            setPadding(0, dp(8), 0, 0)
+        }
+        panel.addView(title)
+        panel.addView(subtitle)
+        panel.addView(input, LinearLayout.LayoutParams(-1, dp(52)))
+        panel.addView(analyze, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+        panel.addView(result)
+        panel.addView(close)
+        close.setOnClickListener {
+            runCatching { windowManager.removeView(panel) }
+            if (scanPanel === panel) scanPanel = null
+        }
+        analyze.setOnClickListener {
+            val candidate = input.text.toString().trim()
+            if (candidate.isBlank()) { input.error = "Cole um link para analisar."; return@setOnClickListener }
+            if (candidate.length > 2048) { input.error = "O link deve ter no máximo 2.048 caracteres."; return@setOnClickListener }
+            analyze.isEnabled = false
+            analyze.text = "Analisando..."
+            result.visibility = View.VISIBLE
+            result.text = "Verificando o endereço..."
+            val prefs = getSharedPreferences("linkscanner_history", Context.MODE_PRIVATE)
+            val networkChecks = prefs.getBoolean("protection", true)
+            scanExecutor.execute {
+                val outcome = runCatching { UrlAnalyzer.analyze(candidate, networkChecks) }
+                Handler(Looper.getMainLooper()).post {
+                    if (scanPanel !== panel) return@post
+                    analyze.isEnabled = true
+                    analyze.text = "Analisar novamente"
+                    outcome.onSuccess { scan ->
+                        result.text = buildString {
+                            append("${scan.status}\n")
+                            append("Risco: ${scan.score}/100 • ${scan.riskLevel}\n")
+                            append("Domínio: ${scan.host}\n\n")
+                            append(scan.reasons.joinToString("\n") { "• $it" })
+                            append("\n\nDNS: ${scan.dns} • TLS: ${scan.tls}")
+                            append("\nReputação Safe Browsing: não consultada.")
+                        }
+                        val old = prefs.getString("items", "").orEmpty().split("\n").filter { it.isNotBlank() }
+                        val entry = "${scan.status} — ${scan.host} — ${scan.score}/100 — ${scan.normalized}"
+                        prefs.edit().putString("items", (listOf(entry) + old).distinct().take(10).joinToString("\n")).apply()
+                    }.onFailure { error -> result.text = error.message ?: "Não foi possível analisar esse endereço." }
+                }
+            }
+        }
+        val p = WindowManager.LayoutParams(
+            (resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(260)),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.CENTER; softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
+        scanPanel = panel
+        runCatching { windowManager.addView(panel, p) }.onFailure {
+            scanPanel = null
+            android.widget.Toast.makeText(this, "Não foi possível abrir o scanner flutuante.", android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openApp(settings: Boolean, scanUrl: String? = null, requestScan: Boolean = false) {
@@ -225,6 +346,9 @@ class FloatingAgentService : Service() {
     override fun onDestroy() {
         overlay?.let { runCatching { windowManager.removeView(it) } }
         overlay = null
+        scanPanel?.let { runCatching { windowManager.removeView(it) } }
+        scanPanel = null
+        scanExecutor.shutdownNow()
         super.onDestroy()
     }
 
