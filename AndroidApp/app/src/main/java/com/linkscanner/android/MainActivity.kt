@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Matrix
 import android.content.res.ColorStateList
 import android.provider.Settings
 import android.view.View
@@ -21,6 +22,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import java.net.HttpURLConnection
@@ -51,6 +53,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        findViewById<ImageView>(R.id.logoImage).apply {
+            scaleType = ImageView.ScaleType.MATRIX
+            post { imageMatrix = Matrix().apply { setScale(1.07f, 1.07f, width / 2f, height / 2f) } }
+        }
         applyAppTheme()
         urlInput = findViewById(R.id.urlInput)
         analyzeButton = findViewById(R.id.analyzeButton)
@@ -126,6 +132,7 @@ class MainActivity : Activity() {
         createNotificationChannel()
         handleSharedText(intent)
         handleAgentScan(intent)
+        if (intent.getBooleanExtra("request_agent_scan", false)) showAgentScanDialog()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -137,8 +144,41 @@ class MainActivity : Activity() {
                 intent.getBooleanExtra("open_settings", false) -> showPage("settings")
             }
         }
+
         handleSharedText(intent)
         handleAgentScan(intent)
+        if (intent.getBooleanExtra("request_agent_scan", false)) showAgentScanDialog()
+    }
+
+    private fun showAgentScanDialog() {
+        val input = EditText(this).apply {
+            hint = "https://exemplo.com"
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setPadding(36, 24, 36, 24)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Escanear link")
+            .setMessage("Cole o endereço que deseja verificar.")
+            .setView(input)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Analisar", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val link = input.text.toString().trim()
+                if (link.isBlank()) input.error = "Cole um link para continuar."
+                else if (link.length > 2048) input.error = "O link deve ter no máximo 2.048 caracteres."
+                else {
+                    dialog.dismiss()
+                    urlInput.setText(link)
+                    urlInput.setSelection(urlInput.text.length)
+                    showPage("scanner")
+                    analyze()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun handleAgentScan(source: Intent?) {
