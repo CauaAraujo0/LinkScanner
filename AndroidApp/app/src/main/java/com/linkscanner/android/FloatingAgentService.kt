@@ -1,5 +1,6 @@
 package com.linkscanner.android
 
+import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -79,17 +80,17 @@ class FloatingAgentService : Service() {
             } else false
         }
         val appAction = ImageView(this).apply {
-            setImageDrawable(packageManager.getApplicationIcon(packageName))
+            setImageResource(R.drawable.linkscanner_logo)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(7), dp(7), dp(7), dp(7))
             background = circle(Color.WHITE)
-            contentDescription = "Abrir LinkScanner"
+            contentDescription = "Abrir tela inicial do LinkScanner"
             elevation = dp(5).toFloat()
             setOnClickListener { openApp(false) }
         }
         val settingsAction = TextView(this).apply {
             text = "⚙"
-            textSize = 27f
+            textSize = 25f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = circle(Color.rgb(54, 73, 84))
@@ -97,26 +98,34 @@ class FloatingAgentService : Service() {
             elevation = dp(5).toFloat()
             setOnClickListener { openApp(true) }
         }
-        val actionSize = dp(56)
-        actions.addView(appAction, LinearLayout.LayoutParams(actionSize, actionSize).apply {
-            marginStart = dp(5); marginEnd = dp(5)
-        })
-        actions.addView(settingsAction, LinearLayout.LayoutParams(actionSize, actionSize).apply {
-            marginStart = dp(5); marginEnd = dp(5)
-        })
-        val mainBubble = TextView(this).apply {
-            text = "LS"
-            textSize = 19f
-            setTextColor(Color.WHITE)
+        val scanAction = TextView(this).apply {
+            text = "⌕"
+            textSize = 32f
             gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
             background = circle(Color.rgb(8, 125, 120))
-            alpha = if (expanded) 0.38f else 1f
+            contentDescription = "Escanear um link"
+            elevation = dp(5).toFloat()
+            setOnClickListener { showScanDialog() }
+        }
+        val actionSize = dp(48)
+        listOf(appAction, settingsAction, scanAction).forEach { action ->
+            actions.addView(action, LinearLayout.LayoutParams(actionSize, actionSize).apply {
+                marginStart = dp(4); marginEnd = dp(4)
+            })
+        }
+        val mainBubble = ImageView(this).apply {
+            setImageResource(R.drawable.linkscanner_logo)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = circle(Color.rgb(2, 17, 34))
+            alpha = if (expanded) 0.42f else 1f
             elevation = dp(7).toFloat()
             contentDescription = "Atalhos do LinkScanner"
         }
         val oldParams = params
         val collapsedWidth = bubbleSize + dp(8)
-        val menuWidth = dp(136) + dp(16)
+        val menuWidth = dp(168) + dp(16)
         val wasExpanded = oldParams != null && oldParams.width > collapsedWidth
         val previousBubbleX = if (wasExpanded && bubbleOnRightCache) oldParams!!.x + menuWidth
             else oldParams?.x ?: (screenWidth - collapsedWidth)
@@ -159,7 +168,7 @@ class FloatingAgentService : Service() {
                 else -> true
             }
         }
-        val width = if (expanded) bubbleSize + dp(136) + dp(16) else bubbleSize + dp(8)
+        val width = if (expanded) bubbleSize + dp(168) + dp(24) else bubbleSize + dp(8)
         val height = bubbleSize + dp(8)
         val old = params
         val p = WindowManager.LayoutParams(
@@ -189,7 +198,28 @@ class FloatingAgentService : Service() {
         setStroke(resources.displayMetrics.density.toInt().coerceAtLeast(1), Color.argb(35, 255, 255, 255))
     }
 
-    private fun openApp(settings: Boolean) {
+    private fun showScanDialog() {
+        val input = android.widget.EditText(this).apply {
+            hint = "Cole o link aqui"
+            singleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setPadding(36, 24, 36, 24)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Escanear link")
+            .setMessage("Cole o endereço que deseja verificar.")
+            .setView(input)
+            .setNegativeButton("Cancelar") { dialog, _ -> dialog.dismiss(); expanded = false; showBubble() }
+            .setPositiveButton("Analisar") { _, _ ->
+                val link = input.text.toString().trim()
+                if (link.isNotBlank()) openApp(false, link)
+                else { expanded = false; showBubble() }
+            }
+            .setOnCancelListener { expanded = false; showBubble() }
+            .show()
+    }
+
+    private fun openApp(settings: Boolean, scanUrl: String? = null) {
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         if (launch != null) {
             launch.addFlags(
@@ -198,6 +228,8 @@ class FloatingAgentService : Service() {
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
             launch.putExtra("open_settings", settings)
+            launch.putExtra("force_home", !settings)
+            if (!scanUrl.isNullOrBlank()) launch.putExtra("scan_url", scanUrl)
             startActivity(launch)
         }
         // Recolhe os atalhos, mas mantém o serviço e a bolinha principal ativos.
