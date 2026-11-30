@@ -201,7 +201,7 @@ class FloatingAgentService : Service() {
     private fun showScanDialog() {
         val input = android.widget.EditText(this).apply {
             hint = "Cole o link aqui"
-            singleLine = true
+            isSingleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             setPadding(36, 24, 36, 24)
         }
